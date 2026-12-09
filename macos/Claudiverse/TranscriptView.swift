@@ -77,8 +77,7 @@ struct TranscriptView: View {
         }
         .scrollPosition($position)
         .defaultScrollAnchor(.bottom)
-        // A clean edge under the title bar: the soft default left the title on top of the text.
-        .scrollEdgeEffectStyle(.hard, for: .top)
+        .hardTopScrollEdge()
         .onScrollGeometryChange(for: Bool.self) { geo in
             geo.visibleRect.maxY >= geo.contentSize.height - 24
         } action: { _, bottom in
@@ -695,6 +694,18 @@ struct AgentThreadLink: View {
             .buttonStyle(.link)
             .font(.callout)
             .padding(.leading, 8)
+        }
+    }
+}
+
+private extension View {
+    /// A clean edge under the title bar: macOS 26's soft default left the title on top of the text.
+    /// Earlier systems draw no scroll edge effect, so there is nothing to change there.
+    @ViewBuilder func hardTopScrollEdge() -> some View {
+        if #available(macOS 26.0, *) {
+            scrollEdgeEffectStyle(.hard, for: .top)
+        } else {
+            self
         }
     }
 }
