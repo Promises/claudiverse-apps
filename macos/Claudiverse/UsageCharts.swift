@@ -1,3 +1,4 @@
+import AppKit
 import Charts
 import ClaudiverseCore
 import SwiftUI
@@ -295,7 +296,7 @@ struct DayTooltip: View {
 }
 
 /// This week's running total per account against time: 100% marked, and each account's reset.
-private struct WeekBurnChart: View {
+struct WeekBurnChart: View {
     let accounts: [UsageSeries]
     @State private var hovered: Date?
 
@@ -311,7 +312,7 @@ private struct WeekBurnChart: View {
                     RuleMark(y: .value("Limit", 100))
                         .foregroundStyle(UsagePalette.reference)
                         .lineStyle(StrokeStyle(lineWidth: 1))
-                    ForEach(Array(weeks.enumerated()), id: \.element.0.id) { i, aw in
+                    ForEach(Array(weeks.enumerated()), id: \.element.0.id) { _, aw in
                         let (a, w) = aw
                         ForEach(Array(w.points.enumerated()), id: \.offset) { _, p in
                             LineMark(x: .value("Time", p.at), y: .value("% of weekly limit", p.pct), series: .value("Account", a.label))
@@ -320,19 +321,13 @@ private struct WeekBurnChart: View {
                                 .interpolationMethod(.stepEnd)
                         }
                         if let last = w.points.last {
+                            // Its label is placed in the overlay, clear of the other accounts' (two at 99% would overprint).
                             PointMark(x: .value("Time", last.at), y: .value("% of weekly limit", last.pct))
                                 .foregroundStyle(a.color).symbolSize(48)
-                                .annotation(position: .trailing, spacing: 4) {
-                                    Text("\(a.label) \(UsageCharts.pct(last.pct))").font(.caption).foregroundStyle(.primary)
-                                }
                         }
-                        // Labels a line apart: two accounts' resets can fall close together.
                         RuleMark(x: .value("Reset", w.reset))
                             .foregroundStyle(a.color.opacity(0.8))
                             .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                            .annotation(position: .top, alignment: .trailing, spacing: 2 + CGFloat(i) * 13) {
-                                Text("\(a.label) resets").font(.caption2).foregroundStyle(.secondary)
-                            }
                     }
                     if let hovered { RuleMark(x: .value("Time", hovered)).foregroundStyle(UsagePalette.reference) }
                 }
@@ -354,24 +349,141 @@ private struct WeekBurnChart: View {
                 }
                 .chartOverlay { proxy in
                     GeometryReader { geo in
-                        Rectangle().fill(.clear).contentShape(Rectangle())
-                            .onContinuousHover { phase in
-                                switch phase {
-                                case .active(let at):
-                                    guard let frame = proxy.plotFrame else { return }
-                                    hovered = proxy.value(atX: at.x - geo[frame].origin.x, as: Date.self)
-                                case .ended: hovered = nil
+                        ZStack(alignment: .topLeading) {
+                            Rectangle().fill(.clear).contentShape(Rectangle())
+                                .onContinuousHover { phase in
+                                    switch phase {
+                                    case .active(let at):
+                                        guard let frame = proxy.plotFrame else { return }
+                                        hovered = proxy.value(atX: at.x - geo[frame].origin.x, as: Date.self)
+                                    case .ended: hovered = nil
+                                    }
                                 }
+                            if let frame = proxy.plotFrame {
+                                labels(proxy, plot: geo[frame]).allowsHitTesting(false)
                             }
+                        }
                     }
                 }
                 .overlay(alignment: DailyUseChart.tooltipSide(hovered, weeks.flatMap { [$0.1.start, $0.1.reset] })) {
                     if let hovered { TimeTooltip(at: hovered, weeks: weeks).padding(6) }
                 }
                 .padding(.trailing, 90)
-                .frame(height: 200)
+                // The band the reset labels sit in: a row for each, though most share one.
+                .padding(.top, CGFloat(weeks.count) * ChartLabels.resetRow)
+                .frame(height: 200 + CGFloat(weeks.count) * ChartLabels.resetRow)
             }
         }
+    }
+}
+
+extension WeekBurnChart {
+    /// Each line's "label 99%" beside its last point, spread so none overprints; each reset's label above the plot,
+    /// on the lowest row where it clears the others.
+    @ViewBuilder
+    private func labels(_ proxy: ChartProxy, plot: CGRect) -> some View {
+        let ends: [(a: UsageSeries, pct: Double, at: CGPoint)] = weeks.compactMap { a, w in
+            guard let last = w.points.last, let x = proxy.position(forX: last.at), let y = proxy.position(forY: last.pct) else { return nil }
+            return (a, last.pct, CGPoint(x: plot.minX + x, y: plot.minY + y))
+        }
+        let ys = ChartLabels.spread(ends.map(\.at.y), gap: ChartLabels.endGap, in: plot.minY + 6...plot.maxY - 6)
+        ForEach(Array(ends.enumerated()), id: \.element.a.id) { i, e in
+            let y = ys[i]
+            if abs(y - e.at.y) > 2 {
+                // Moved off its point: a short leader back to it.
+                Path { p in
+                    p.move(to: CGPoint(x: e.at.x + 5, y: e.at.y))
+                    p.addLine(to: CGPoint(x: e.at.x + ChartLabels.endInset - 2, y: y))
+                }
+                .stroke(e.a.color.opacity(0.7), lineWidth: 1)
+            }
+            // Its colour beside it: two lines can end at the same point.
+            HStack(spacing: 4) {
+                Circle().fill(e.a.color).frame(width: 7, height: 7)
+                Text("\(e.a.label) \(UsageCharts.pct(e.pct))").font(.caption).foregroundStyle(.primary)
+            }
+                // Lifted off the 100% line and the grid it can sit on.
+                .padding(.horizontal, 3)
+                .background(.background.opacity(0.85), in: RoundedRectangle(cornerRadius: 3))
+                .fixedSize()
+                .frame(width: 200, alignment: .leading)
+                .position(x: e.at.x + ChartLabels.endInset + 100, y: y)
+        }
+        let resets: [(text: String, x: CGFloat)] = weeks.compactMap { a, w in
+            proxy.position(forX: w.reset).map { ("\(a.label) resets \(ChartLabels.when(w.reset))", plot.minX + $0) }
+        }
+        let spans = resets.map { r in ChartLabels.resetSpan(text: r.text, at: r.x, from: plot.minX) }
+        let rows = ChartLabels.rows(spans, gap: 8)
+        ForEach(Array(resets.enumerated()), id: \.offset) { i, r in
+            Text(r.text).font(.caption2).foregroundStyle(.secondary)
+                .fixedSize()
+                .position(x: (spans[i].lowerBound + spans[i].upperBound) / 2,
+                          y: plot.minY - ChartLabels.resetRow * (CGFloat(rows[i]) + 0.5))
+        }
+    }
+}
+
+/**
+ * Where a chart's text labels go so none overprints another: line-end labels
+ * spread up and down from their points, and labels above the plot in rows.
+ */
+enum ChartLabels {
+    /// A row of the reset band above the plot.
+    static let resetRow: CGFloat = 14
+    /// Line-end labels' least distance apart, centre to centre.
+    static let endGap: CGFloat = 15
+    /// From a line's last point to its label.
+    static let endInset: CGFloat = 10
+
+    /**
+     * Label centres for points at [ys], each as near its own as it can be, at
+     * least [gap] apart, inside [bounds] (top to bottom, as on screen). With
+     * too little room they share it evenly.
+     */
+    static func spread(_ ys: [CGFloat], gap: CGFloat, in bounds: ClosedRange<CGFloat>) -> [CGFloat] {
+        let order = ys.indices.sorted { ys[$0] < ys[$1] }
+        var at = order.map { min(max(ys[$0], bounds.lowerBound), bounds.upperBound) }
+        for k in at.indices.dropFirst() { at[k] = max(at[k], at[k - 1] + gap) }
+        if let last = at.indices.last { at[last] = min(at[last], bounds.upperBound) }
+        for k in at.indices.dropLast().reversed() { at[k] = min(at[k], at[k + 1] - gap) }
+        if let first = at.first, first < bounds.lowerBound {
+            // No room for the gap: spread evenly over what there is.
+            let step = at.count > 1 ? (bounds.upperBound - bounds.lowerBound) / CGFloat(at.count - 1) : 0
+            at = at.indices.map { bounds.lowerBound + CGFloat($0) * step }
+        }
+        var out = ys
+        for (k, i) in order.enumerated() { out[i] = at[k] }
+        return out
+    }
+
+    /// For labels spanning [spans] on one line, each one's row: the lowest where it clears every label already there by [gap].
+    static func rows(_ spans: [ClosedRange<CGFloat>], gap: CGFloat) -> [Int] {
+        var taken: [[ClosedRange<CGFloat>]] = []
+        var out = Array(repeating: 0, count: spans.count)
+        for i in spans.indices.sorted(by: { spans[$0].lowerBound < spans[$1].lowerBound }) {
+            let s = spans[i]
+            let row = taken.firstIndex { row in row.allSatisfy { s.lowerBound >= $0.upperBound + gap || s.upperBound + gap <= $0.lowerBound } }
+                ?? taken.count
+            if row == taken.count { taken.append([]) }
+            taken[row].append(s)
+            out[i] = row
+        }
+        return out
+    }
+
+    /// "Thu 09:00": a reset within the week the chart shows.
+    static func when(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.locale = .current
+        f.setLocalizedDateFormatFromTemplate("EEE HH:mm")
+        return f.string(from: date)
+    }
+
+    /// A reset's label ends at its rule, or starts at the plot's edge when it would run past it.
+    static func resetSpan(text: String, at x: CGFloat, from minX: CGFloat) -> ClosedRange<CGFloat> {
+        let width = (text as NSString).size(withAttributes: [.font: NSFont.preferredFont(forTextStyle: .caption2)]).width.rounded(.up)
+        let start = max(minX, x - width - 3)
+        return start...(start + width)
     }
 }
 
