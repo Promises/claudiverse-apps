@@ -423,6 +423,32 @@ enum Harness {
                 }
             }
             return reply(["ok": true, "note": "sent; the server's answer is in log"])
+        case "poolshot":
+            // Every pool account (PoolAccounts: the Anthropic accounts, Z.ai, OpenCode Go, Mistral) read now and drawn
+            // into one PNG at path, at its full height: the Pool screen's scroll view shows a part and does not draw for
+            // snapshot. width: points (760). Drawn by AppKit off screen, so bars draw as in the app. Done when "log" says.
+            guard let path = json["path"] as? String else { return reply(["error": "path: where to write the PNG"]) }
+            let width = (json["width"] as? NSNumber)?.doubleValue ?? 760
+            Task { @MainActor in
+                await model.pool.load(model.client.api)
+                let host = NSHostingView(rootView: PoolAccounts().padding(20).frame(width: width, alignment: .topLeading)
+                    .background(Color(nsColor: .windowBackgroundColor)).environment(model).themed())
+                let size = host.fittingSize
+                let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.contentView = host
+                host.frame = NSRect(origin: .zero, size: size)
+                host.layoutSubtreeIfNeeded()
+                guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return note("poolshot: nothing to draw") }
+                host.cacheDisplay(in: host.bounds, to: rep)
+                if let png = rep.representation(using: .png, properties: [:]), (try? png.write(to: URL(fileURLWithPath: path))) != nil {
+                    note("poolshot: \(path) \(rep.pixelsWide)x\(rep.pixelsHigh)")
+                } else {
+                    note("poolshot: not written: \(path)")
+                }
+                window.close()
+            }
+            return reply(["ok": true, "note": "drawing; \"log\" says when it is written"])
         case "zai":
             // The Pool screen's Z.ai section in a window, read now: the main window's scroll view does not draw for snapshot.
             // check: an id, re-polled first as its Check Usage button does.

@@ -204,12 +204,7 @@ struct PoolView: View {
                 }
                 if let change = p.lastChange { Text(Self.describe(change, p.pool)).font(.callout).foregroundStyle(.secondary) }
                 if let error = p.error { Text(error).foregroundStyle(Theme.bad) }
-                if let pool = p.pool {
-                    ForEach(pool.ordered, id: \.id) { a in
-                        AccountCard(account: a, pool: pool) { Task { await p.makePreferred(model.client.api, a) } }
-                    }
-                }
-                ZaiSection()
+                PoolAccounts()
                 if let pool = p.pool { AssignmentSummary(pool: pool) }
                 UsageCharts()
                 if let inc = p.incidents, !inc.latest.isEmpty {
@@ -228,6 +223,23 @@ struct PoolView: View {
                 await p.load(model.client.api)
                 try? await Task.sleep(for: .seconds(30))
             }
+        }
+    }
+}
+
+/// Every account the pool reads: the Anthropic accounts in their order, then the other plans (Z.ai, OpenCode Go, Mistral).
+struct PoolAccounts: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let p = model.pool
+        VStack(alignment: .leading, spacing: 14) {
+            if let pool = p.pool {
+                ForEach(pool.ordered, id: \.id) { a in
+                    AccountCard(account: a, pool: pool) { Task { await p.makePreferred(model.client.api, a) } }
+                }
+            }
+            ZaiSection()
         }
     }
 }
