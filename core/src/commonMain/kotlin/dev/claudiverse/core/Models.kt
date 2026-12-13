@@ -253,15 +253,23 @@ data class SpawnChoices(
     val offersRuntime: Boolean get() = "runtime" in options
     val offersEffort: Boolean get() = "effort" in options
     val offersWrite: Boolean get() = "write" in options
+    /** A pi seat may start with a system prompt from the machine's folder ([PiChoices.systemPrompts]). */
+    val offersSystemPrompt: Boolean get() = "system_prompt" in options
 }
 
-/** A machine's pi: its models (the default first) and the thinking levels a pi seat may start at. */
-data class PiChoices(val models: List<Choice>, val defaultModel: String?, val efforts: List<String>) {
+/**
+ * A machine's pi: its models (the default first), the thinking levels a pi
+ * seat may start at, and the system prompts it may start with: the names of
+ * the .md files in the machine's ~/.config/claudiverse/pi/system-prompts,
+ * sorted, each one replacing pi's own coding prompt.
+ */
+data class PiChoices(val models: List<Choice>, val defaultModel: String?, val efforts: List<String>, val systemPrompts: List<String> = emptyList()) {
     companion object {
         fun from(o: JsonObject) = PiChoices(
             models = o.array("models").objects().mapNotNull { m -> m.str("id")?.let { Choice(it, m.str("label") ?: it) } },
             defaultModel = o.str("default_model"),
             efforts = o.array("efforts").strings(),
+            systemPrompts = o.array("system_prompts").strings(),
         )
     }
 }

@@ -409,6 +409,7 @@ class Api internal constructor(private val access: () -> ServerAccess, private v
             request.runtime?.let { put("runtime", it) }
             request.effort?.let { put("effort", it) }
             request.write?.let { w -> put("write", kotlinx.serialization.json.buildJsonArray { w.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } }) }
+            request.systemPrompt?.let { put("system_prompt", it) }
         }
         return post(listOf("hosts", host, "spawn"), body).requireStr("spawn_id")
     }

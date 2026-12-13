@@ -39,6 +39,16 @@ fun piChoices(host: Host?): PiChoices? {
     return s.pi?.takeIf { "pi" in s.runtimes && it.models.isNotEmpty() }
 }
 
+/**
+ * The system prompts a pi seat on [host] may start with, or null where there
+ * is nothing to pick (not a pi machine, an agent without the option, or no
+ * prompt files on it): then New seat shows no picker.
+ */
+fun piSystemPrompts(host: Host?): List<String>? {
+    if (host?.spawn?.offersSystemPrompt != true) return null
+    return piChoices(host)?.systemPrompts?.takeIf { it.isNotEmpty() }
+}
+
 /** What a spawn sends besides its folder, title and first prompt. */
 data class SpawnRequest(
     val mode: String,
@@ -49,6 +59,8 @@ data class SpawnRequest(
     val effort: String? = null,
     /** Folders a pi seat may write; null for its own folder only. */
     val write: List<String>? = null,
+    /** A pi seat's system prompt: a name in the machine's list ([piSystemPrompts]); null for pi's own. */
+    val systemPrompt: String? = null,
 )
 
 /**
@@ -68,6 +80,7 @@ fun spawnRequest(
     piModel: String? = null,
     effort: String? = null,
     write: List<String>? = null,
+    systemPrompt: String? = null,
 ): SpawnRequest {
     val pi = piChoices(host)
     if (runtime == PI && pi != null) {
@@ -78,6 +91,8 @@ fun spawnRequest(
             runtime = PI,
             effort = level.takeIf { host?.spawn?.offersEffort == true && it in pi.efforts },
             write = write?.takeIf { it.isNotEmpty() && host?.spawn?.offersWrite == true },
+            // Only a name the machine lists: the server refuses others, and the agent one gone from its folder.
+            systemPrompt = systemPrompt?.takeIf { it in piSystemPrompts(host).orEmpty() },
         )
     }
     val extras = spawnExtras(host, model, pooled)
@@ -114,6 +129,8 @@ data class NewSeatState(
     val piModel: String? = null,
     /** A pi seat's thinking level; null for [PI_DEFAULT_EFFORT]. */
     val effort: String? = null,
+    /** A pi seat's system prompt ([piSystemPrompts]); null for pi's own coding prompt. */
+    val systemPrompt: String? = null,
     val prompt: String = "",
     val spawning: Boolean = false,
     val spawnError: String? = null,
@@ -168,7 +185,7 @@ class NewSeatSession internal constructor(private val client: ClaudiverseClient,
     fun pickHost(name: String) {
         val host = state.value.hosts.firstOrNull { it.name == name }?.takeIf { it.online } ?: return
         // Another machine may run a Claude Code that does not know the model picked: back to its own default.
-        state.update { it.copy(host = name, roots = host.roots, recents = emptyList(), recentIndex = 0, listing = null, listingError = null, spawnError = null, model = null) }
+        state.update { it.copy(host = name, roots = host.roots, recents = emptyList(), recentIndex = 0, listing = null, listingError = null, spawnError = null, model = null, systemPrompt = null) }
         load?.cancel()
         load = scope.launch {
             val recents = try {
@@ -221,12 +238,14 @@ class NewSeatSession internal constructor(private val client: ClaudiverseClient,
 
     fun setTitle(title: String) = state.update { it.copy(title = title, titleEdited = true, spawnError = null) }
     fun setMode(mode: String) = state.update { it.copy(mode = mode) }
-    /** "pi" or null (Claude Code). */
-    fun setRuntime(runtime: String?) = state.update { it.copy(runtime = runtime) }
+    /** "pi" or null (Claude Code); a system prompt is pi's alone, so it goes with any other kind. */
+    fun setRuntime(runtime: String?) = state.update { it.copy(runtime = runtime, systemPrompt = it.systemPrompt.takeIf { runtime == PI }) }
     /** The model id a Claude seat starts with, as sent ([ModelCatalog.spawnModelId]); null for the machine's default. */
     fun setModel(model: String?) = state.update { it.copy(model = model) }
     fun setPiModel(model: String?) = state.update { it.copy(piModel = model) }
     fun setEffort(effort: String?) = state.update { it.copy(effort = effort) }
+    /** A name from [piSystemPrompts], or null for pi's own coding prompt. */
+    fun setSystemPrompt(name: String?) = state.update { it.copy(systemPrompt = name) }
     fun setPrompt(prompt: String) = state.update { it.copy(prompt = prompt) }
 
     /** Spawn; true once the server has accepted it (the outcome follows in spawns), false with spawnError set. */
@@ -237,7 +256,7 @@ class NewSeatSession internal constructor(private val client: ClaudiverseClient,
         val path = s.path ?: return false
         state.update { it.copy(spawning = true, spawnError = null) }
         return try {
-            val req = spawnRequest(s.hosts.firstOrNull { it.name == host }, s.mode, s.model, s.pooled, s.runtime, s.piModel, s.effort)
+            val req = spawnRequest(s.hosts.firstOrNull { it.name == host }, s.mode, s.model, s.pooled, s.runtime, s.piModel, s.effort, systemPrompt = s.systemPrompt)
             client.spawns.spawn(host, path, s.title.trim(), req, s.prompt.trim().ifEmpty { null })
             state.update { it.copy(spawning = false) }
             true
