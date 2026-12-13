@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.claudiverse.core.piChoices
+import dev.claudiverse.core.piSystemPrompts
 import dev.claudiverse.core.PI_DEFAULT_EFFORT
 import dev.claudiverse.core.PI
 import dev.claudiverse.core.Host
@@ -278,6 +279,11 @@ private fun Details(ui: NewSeatState, vm: NewSeatViewModel) {
         if (pi != null && ui.runtime == PI) {
             Choices("Model", pi.models.map { it.id }, ui.piModel ?: pi.models.first().id, { id -> pi.models.first { it.id == id }.label }, vm::setPiModel)
             Choices("Thinking", pi.efforts, ui.effort ?: PI_DEFAULT_EFFORT, { it }, vm::setEffort)
+            // A system prompt from the machine's folder replaces pi's own; shown only where the machine offers some.
+            piSystemPrompts(host)?.let { names ->
+                Choices("System prompt", listOf<String?>(null) + names, ui.systemPrompt?.takeIf { it in names },
+                    { it ?: "Default (pi's coding prompt)" }, vm::setSystemPrompt)
+            }
             Text(
                 "A pi seat has no permission modes: it writes only in its folder, and uses no Anthropic account. " +
                     "pi uses the nearest thinking level the model has.",

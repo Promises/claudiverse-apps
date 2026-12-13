@@ -2,6 +2,7 @@ package dev.claudiverse.app.spawn
 
 import dev.claudiverse.core.ModelCatalog
 import dev.claudiverse.core.spawnModelId
+import dev.claudiverse.core.PI
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.claudiverse.app.AppContainer
@@ -71,7 +72,7 @@ class NewSeatViewModel(private val app: AppContainer) : ViewModel() {
         oneMState.value = false
         state.update {
             it.copy(host = name, roots = picked.roots, recents = emptyList(), recentIndex = 0, listing = null, listingError = null,
-                spawnError = null, model = null, pooled = pooled)
+                spawnError = null, model = null, pooled = pooled, systemPrompt = null)
         }
         load?.cancel()
         load = viewModelScope.launch {
@@ -123,8 +124,10 @@ class NewSeatViewModel(private val app: AppContainer) : ViewModel() {
         oneMState.value = on
     }
     fun setPooled(pooled: Boolean) = state.update { it.copy(pooled = pooled) }
-    /** "pi" for a pi seat where the machine offers one; null for Claude Code. */
-    fun setRuntime(runtime: String?) = state.update { it.copy(runtime = runtime) }
+    /** "pi" for a pi seat where the machine offers one; null for Claude Code. A system prompt belongs to a pi seat only: it goes with any other kind. */
+    fun setRuntime(runtime: String?) = state.update { it.copy(runtime = runtime, systemPrompt = it.systemPrompt.takeIf { runtime == PI }) }
+    /** A pi seat's system prompt, a name from its machine's list; null for pi's own coding prompt. */
+    fun setSystemPrompt(name: String?) = state.update { it.copy(systemPrompt = name) }
     fun setPiModel(model: String?) = state.update { it.copy(piModel = model) }
     fun setEffort(effort: String?) = state.update { it.copy(effort = effort) }
     fun setPrompt(prompt: String) = state.update { it.copy(prompt = prompt) }
@@ -140,7 +143,8 @@ class NewSeatViewModel(private val app: AppContainer) : ViewModel() {
             // The chosen model with [1m] when its 1M window is asked for and the model takes the suffix.
             val choice = models.value.let { c -> (c.models + c.olderModels).firstOrNull { it.id == s.model } }
             val model = if (choice != null) spawnModelId(choice, oneMState.value) else s.model
-            val req = spawnRequest(s.hosts.firstOrNull { it.name == host }, s.mode, model, s.pooled, s.runtime, s.piModel, s.effort)
+            val req = spawnRequest(s.hosts.firstOrNull { it.name == host }, s.mode, model, s.pooled, s.runtime, s.piModel, s.effort,
+                systemPrompt = s.systemPrompt)
             runCatching { app.spawns.spawn(host, path, s.title.trim(), req, s.prompt.trim().ifEmpty { null }) }
                 .onSuccess {
                     state.update { it.copy(spawning = false) }
