@@ -67,4 +67,11 @@ final class SpawnModelPickTests: XCTestCase {
         XCTAssertNil(SpawnModelPick.hint(machine: "lorem", offers: true, choice: nil, mode: "auto"))
         XCTAssertTrue(SpawnModelPick.hint(machine: "lorem", offers: false, choice: nil, mode: "auto")?.contains("lorem's host agent is older") == true)
     }
+
+    /// A pi seat's system prompt picker shows what the seat will get: a file gone from the machine reads as the default.
+    func testThePromptPickerShowsWhatTheSeatGets() {
+        XCTAssertEqual(NewSeatView.promptShown("terse_v2", in: ["lorem-reviewer", "terse_v2"]), "terse_v2")
+        XCTAssertEqual(NewSeatView.promptShown("gone", in: ["lorem-reviewer"]), "", "no longer listed: the default")
+        XCTAssertEqual(NewSeatView.promptShown(nil, in: ["lorem-reviewer"]), "")
+    }
 }

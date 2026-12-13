@@ -27,12 +27,19 @@ final class NewSeatModel {
  * Start a seat on a machine: pick the machine, a folder (a recent one, or
  * browse inside its allowed folders), the title (the folder's name until
  * edited), the permission mode and model ([SpawnModelPicker]) (or, for a pi
- * seat where the machine runs them, its model and thinking level) and an
- * optional first prompt. Once the server
- * accepts, the sheet closes and the banner follows the outcome.
+ * seat where the machine runs them, its model, thinking level and, where the
+ * machine has prompt files, its system prompt) and an optional first prompt.
+ * Once the server accepts, the sheet closes and the banner follows the outcome.
  */
 struct NewSeatView: View {
     static let piHint = "A pi seat has no permission modes: it writes only in its folder, and uses no Anthropic account. pi uses the nearest thinking level the model has."
+    static let defaultPrompt = "Default (pi's coding prompt)"
+
+    /// The system prompt the picker shows: the one picked while the machine still lists it, else the default ("").
+    /// A file gone from the folder is not sent either (spawnRequest), so the picker says what the seat will get.
+    static func promptShown(_ picked: String?, in prompts: [String]) -> String {
+        picked.flatMap { prompts.contains($0) ? $0 : nil } ?? ""
+    }
 
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -121,6 +128,15 @@ struct NewSeatView: View {
                                     Picker("Thinking", selection: Binding(get: { s.effort ?? PI_DEFAULT_EFFORT }, set: { session.setEffort(effort: $0) })) {
                                         ForEach(pi.efforts, id: \.self) { Text($0).tag($0) }
                                     }
+                                }
+                                // Only where the machine's agent offers it and has prompt files (piSystemPrompts).
+                                if let prompts = piSystemPrompts(host: s.hosts.first { $0.name == s.host }) {
+                                    Picker("System prompt", selection: Binding(get: { NewSeatView.promptShown(s.systemPrompt, in: prompts) },
+                                                                              set: { session.setSystemPrompt(name: $0.isEmpty ? nil : $0) })) {
+                                        Text(NewSeatView.defaultPrompt).tag("")
+                                        ForEach(prompts, id: \.self) { Text($0).tag($0) }
+                                    }
+                                    .help("A .md file in ~/.config/claudiverse/pi/system-prompts on \(s.host ?? "the machine"); it replaces pi's own coding prompt")
                                 }
                             }
                         }
