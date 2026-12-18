@@ -294,9 +294,10 @@ private fun TableCell(text: String, align: TextAlign, styles: InlineStyles, bold
 private val bold = SpanStyle(fontWeight = FontWeight.Bold)
 
 /** Theme-dependent inline styles; inline() is not composable, so they are passed in. */
-private class InlineStyles(val code: SpanStyle, val link: TextLinkStyles)
+internal class InlineStyles(val code: SpanStyle, val link: TextLinkStyles)
 
-private fun inline(text: String, styles: InlineStyles): AnnotatedString = buildAnnotatedString {
+/** A paragraph's inline Markdown: **bold** (which may hold links), `code` and bare http(s) links. */
+internal fun inline(text: String, styles: InlineStyles): AnnotatedString = buildAnnotatedString {
     text.lines().forEachIndexed { i, line ->
         if (i > 0) append('\n')
         appendInline(line, styles)
