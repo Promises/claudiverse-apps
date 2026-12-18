@@ -34,4 +34,25 @@ class LinkEndTest {
         assertEquals("https://x.y/a", link("https://x.y/a and more"))
         assertEquals("https://x.y/a", link("\"https://x.y/a\""))
     }
+
+    /** A link in bold or italics: the closing markers are not part of it (they were, and the link opened a wrong page). */
+    @Test
+    fun emphasisAroundALinkIsNotPartOfIt() {
+        assertEquals("https://www.npmjs.com/login?next=/login/cli/8605-ipsum",
+            link("**https://www.npmjs.com/login?next=/login/cli/8605-ipsum**"))
+        assertEquals("https://x.y/a", link("*https://x.y/a*"))
+        assertEquals("https://x.y/a", link("**see https://x.y/a**"), "bold that opened before the link")
+        assertEquals("https://x.y/a", link("**https://x.y/a**."))
+        assertEquals("https://x.y/a", link("**https://x.y/a.**"))
+        assertEquals("https://x.y/a", link("_https://x.y/a_"))
+        assertEquals("https://x.y/a", link("~~https://x.y/a~~"))
+    }
+
+    /** `_` and `~` belong to some URLs: kept unless the same run opened just before the link. */
+    @Test
+    fun underscoresAndTildesInAUrlStay() {
+        assertEquals("https://x.y/~lorem/a_", link("https://x.y/~lorem/a_"))
+        assertEquals("https://x.y/a~", link("see https://x.y/a~ now"))
+        assertEquals("https://x.y/a_b_", link("_https://x.y/a_b__"), "only the opening run is taken off")
+    }
 }
