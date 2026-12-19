@@ -753,6 +753,10 @@ class Api internal constructor(private val access: () -> ServerAccess, private v
             .array("tasks").objects().map(FleetTask::from)
 
 
+    /** A week's use against the subscriptions' capacity ([UsageStats]); [week] is its Monday (YYYY-MM-DD), null for this week. Any token. */
+    @Throws(Exception::class)
+    suspend fun usageStats(week: String? = null): UsageStats = UsageStats.from(get("usage", "stats", query = listOf("week" to week)))
+
     // --- Z.ai Coding Plan keys ---
 
     /** The Z.ai keys with their quota, as the server last read them; null from a server without Z.ai (404). Any token. */
