@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.claudiverse.core.AnthropicAccount
 import dev.claudiverse.core.Incidents
 import dev.claudiverse.core.Pool
+import dev.claudiverse.core.UsageStats
 import dev.claudiverse.core.relativeTime
 import dev.claudiverse.core.parseServerTime
 
@@ -54,6 +55,8 @@ data class PoolView(
     val incidents: Incidents?,
     /** Z.ai Coding Plan keys with their quota; null from a server without Z.ai, or when they could not be read. */
     val zai: List<ZaiKey>? = null,
+    /** This week's use against the subscriptions' capacity; null from a server without it, or when it could not be read. */
+    val usage: UsageStats? = null,
 )
 
 /** Signing an account in again: begin a sign-in, and complete it for one account (force replaces a different one). */
@@ -73,6 +76,8 @@ fun PoolScreen(
     signIns: AccountSignIns,
     /** An account to re-authorize at once (from a "needs re-auth" notification); cleared once opened. */
     reauthRequest: Long?,
+    /** Opens the web panel's usage breakdown (fleets, seats, accounts). */
+    onOpenStats: () -> Unit,
     onReauthOpened: () -> Unit,
     zaiActions: ZaiActions,
 ) {
@@ -116,6 +121,8 @@ fun PoolScreen(
                 contentPadding = PaddingValues(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                // The capacity bar first: the week at a glance; a tap opens the web panel's breakdown.
+                view.usage?.let { u -> item(key = "capacity") { CapacityBarCard(u, onOpen = onOpenStats) } }
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Server", style = MaterialTheme.typography.titleSmall)

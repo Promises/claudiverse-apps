@@ -54,6 +54,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -295,6 +296,7 @@ fun AppRoot(
             }
             composable("tasks") { TasksScreen { state -> app.api.tasks(state, fleet = null, limit = 200) } }
             composable("pool") {
+                val uriHandler = LocalUriHandler.current
                 // Adding, checking and removing Z.ai keys is app-only: offered only to an app sign-in.
                 val canChange by produceState(false) { value = runCatching { app.api.me().canChangeSettings }.getOrDefault(false) }
                 val zaiActions = if (canChange) ZaiActions(
@@ -310,6 +312,7 @@ fun AppRoot(
                                 pool = app.api.pool(),
                                 incidents = runCatching { app.api.incidents() }.getOrNull(),
                                 zai = runCatching { app.api.zaiKeys() }.getOrNull(),
+                                usage = runCatching { app.api.usageStats() }.getOrNull(),
                             )
                         }
                     },
@@ -322,6 +325,9 @@ fun AppRoot(
                         complete = { account, signIn, code, force -> app.api.reauthorize(account, signIn, code, force) },
                     ),
                     reauthRequest = reauth,
+                    onOpenStats = {
+                        webPanelUrl(app.settings.config.value.baseUrl, "/stats")?.let { runCatching { uriHandler.openUri(it) } }
+                    },
                     zaiActions = zaiActions,
                     onReauthOpened = { openReauth.value = null },
                 )
