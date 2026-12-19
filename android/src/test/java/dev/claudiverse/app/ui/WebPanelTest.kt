@@ -7,7 +7,7 @@ import org.junit.Test
 class WebPanelTest {
     @Test
     fun theStatsPageIsOnTheApisHost() {
-        assertEquals("http://192.168.2.95:4080/stats", webPanelUrl("http://192.168.2.95:4010", "/stats"))
+        assertEquals("http://ipsum.example:4080/stats", webPanelUrl("http://ipsum.example:4010", "/stats"))
         assertEquals("http://server.lan:4080/stats", webPanelUrl(" http://server.lan:4010/ ", "/stats"))
         assertNull(webPanelUrl("not a url", "/stats"))
         assertNull(webPanelUrl("", "/stats"))
