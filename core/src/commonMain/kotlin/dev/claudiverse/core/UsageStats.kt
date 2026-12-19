@@ -1,5 +1,7 @@
 package dev.claudiverse.core
 
+import io.ktor.http.URLBuilder
+import io.ktor.http.Url
 import kotlinx.serialization.json.JsonObject
 import kotlin.math.abs
 import kotlin.math.max
@@ -19,7 +21,12 @@ data class UsageStats(
     val previousSummary: UsageSummary?,
     val capacity: WeekCapacity,
     val previousCapacity: WeekCapacity?,
+    /** The web panel's base URL, no trailing slash (server 65ec98a, its WEB_URL); null where the deployment has none. */
+    val webUrl: String? = null,
 ) {
+    /** The web panel's /stats, for the breakdown behind the bar ([statsPageUrl]). */
+    fun statsPage(apiBaseUrl: String): String? = statsPageUrl(webUrl, apiBaseUrl)
+
     companion object {
         fun from(o: JsonObject): UsageStats {
             val summary = o.obj("summary")
@@ -31,10 +38,25 @@ data class UsageStats(
                 previousSummary = summary.obj("previous")?.let(UsageSummary::from),
                 capacity = WeekCapacity.from(capacity?.obj("this")),
                 previousCapacity = capacity?.obj("previous")?.let(WeekCapacity::from),
+                webUrl = o.str("web_url")?.takeIf { it.isNotBlank() },
             )
         }
     }
 }
+
+/**
+ * The web panel's /stats page: [webUrl] + "/stats" where the server says
+ * where its panel is; otherwise the API's host on the panel's usual port
+ * (4080), as this deployment runs it. Null for an API address with no host.
+ */
+fun statsPageUrl(webUrl: String?, apiBaseUrl: String): String? {
+    webUrl?.trim()?.trimEnd('/')?.takeIf { it.isNotEmpty() }?.let { return "$it/stats" }
+    val api = runCatching { Url(apiBaseUrl.trim()) }.getOrNull()?.takeIf { it.host.isNotEmpty() && apiBaseUrl.contains("://") } ?: return null
+    return URLBuilder(protocol = api.protocol, host = api.host, port = WEB_PANEL_PORT, pathSegments = listOf("stats")).buildString()
+}
+
+/** Where the web panel listens beside the API when the server does not say ([statsPageUrl]). */
+const val WEB_PANEL_PORT = 4080
 
 /** Monday to the next Monday ([end], exclusive) in the operator's zone; [partial] while it is not over. */
 data class UsageWeek(val start: String, val end: String, val partial: Boolean, val elapsedFraction: Double?) {

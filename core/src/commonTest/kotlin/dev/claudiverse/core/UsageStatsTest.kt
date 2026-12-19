@@ -104,4 +104,21 @@ class UsageStatsTest {
         assertEquals(10.0, s.capacity.accounts.single().planUnits)
         assertEquals(0, s.previousCapacity?.accounts?.size)
     }
+
+    /** The breakdown behind the bar: the panel the server names, else the API's host on the panel's port. */
+    @Test
+    fun theStatsPageIsWhereTheServerSaysElseBesideTheApi() {
+        assertEquals("http://lorem.example:4080/stats", statsPageUrl("http://lorem.example:4080/", "http://ipsum:4010"))
+        assertEquals("https://panel.example/stats", statsPageUrl("https://panel.example", "http://ipsum:4010"))
+        assertEquals("http://ipsum.example:4080/stats", statsPageUrl(null, "http://ipsum.example:4010"))
+        assertEquals("https://ipsum.example:4080/stats", statsPageUrl("  ", "https://ipsum.example/api?x=1"))
+        assertEquals(null, statsPageUrl(null, ""))
+        assertEquals(null, statsPageUrl(null, "not a url"))
+        val served = UsageStats.from(kotlinx.serialization.json.Json.parseToJsonElement(
+            """{"week":{"start":"2026-12-14","end":"2026-12-21"},"summary":{"this":{}},"web_url":"http://lorem.example:4080"}""") as kotlinx.serialization.json.JsonObject)
+        assertEquals("http://lorem.example:4080/stats", served.statsPage("http://ipsum:4010"))
+        val older = UsageStats.from(kotlinx.serialization.json.Json.parseToJsonElement(
+            """{"week":{"start":"2026-12-14","end":"2026-12-21"},"summary":{"this":{}}}""") as kotlinx.serialization.json.JsonObject)
+        assertEquals("http://ipsum:4080/stats", older.statsPage("http://ipsum:4010"), "a server before web_url")
+    }
 }
