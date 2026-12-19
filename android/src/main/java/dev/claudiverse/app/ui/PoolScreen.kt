@@ -76,8 +76,8 @@ fun PoolScreen(
     signIns: AccountSignIns,
     /** An account to re-authorize at once (from a "needs re-auth" notification); cleared once opened. */
     reauthRequest: Long?,
-    /** Opens the web panel's usage breakdown (fleets, seats, accounts). */
-    onOpenStats: () -> Unit,
+    /** Opens the web panel's usage breakdown (fleets, seats, accounts), where the server says it is. */
+    onOpenStats: (UsageStats) -> Unit,
     onReauthOpened: () -> Unit,
     zaiActions: ZaiActions,
 ) {
@@ -122,7 +122,7 @@ fun PoolScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 // The capacity bar first: the week at a glance; a tap opens the web panel's breakdown.
-                view.usage?.let { u -> item(key = "capacity") { CapacityBarCard(u, onOpen = onOpenStats) } }
+                view.usage?.let { u -> item(key = "capacity") { CapacityBarCard(u, onOpen = { onOpenStats(u) }) } }
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Server", style = MaterialTheme.typography.titleSmall)

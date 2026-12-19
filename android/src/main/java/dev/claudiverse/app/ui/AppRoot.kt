@@ -325,8 +325,8 @@ fun AppRoot(
                         complete = { account, signIn, code, force -> app.api.reauthorize(account, signIn, code, force) },
                     ),
                     reauthRequest = reauth,
-                    onOpenStats = {
-                        webPanelUrl(app.settings.config.value.baseUrl, "/stats")?.let { runCatching { uriHandler.openUri(it) } }
+                    onOpenStats = { usage ->
+                        usage.statsPage(app.settings.config.value.baseUrl)?.let { runCatching { uriHandler.openUri(it) } }
                     },
                     zaiActions = zaiActions,
                     onReauthOpened = { openReauth.value = null },
