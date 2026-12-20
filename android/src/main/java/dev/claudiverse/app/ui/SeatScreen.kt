@@ -103,6 +103,10 @@ import dev.claudiverse.app.seat.SeatViewModel
 import dev.claudiverse.core.Timeline
 import dev.claudiverse.core.BackgroundTask
 import dev.claudiverse.core.RestartPlan
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Pause
+import dev.claudiverse.core.canTogglePause
+import dev.claudiverse.core.pauseLabel
 import dev.claudiverse.core.RestartRefused
 import dev.claudiverse.app.seat.forceableSkip
 import dev.claudiverse.core.SeatAgent
@@ -192,7 +196,10 @@ fun SeatScreen(vm: SeatViewModel, showInfo: Boolean, onShowInfo: (Boolean) -> Un
             onInfo = { onShowInfo(true) },
             lifecycle = ui.seat?.let { SeatLifecycle(it.label, it.host, it.canStop, it.canResume, ui.acting) },
             onStop = vm::stop, onResume = vm::resume,
-            restartPlan = ui.restartPlan, restartPlanning = ui.restartPlanning, onPlanRestart = vm::planRestart, onRestart = vm::restart)
+            restartPlan = ui.restartPlan, restartPlanning = ui.restartPlanning, onPlanRestart = vm::planRestart, onRestart = vm::restart,
+            pause = ui.seat?.let { pauseLabel(it) },
+            pauseTo = ui.seat?.takeIf { ui.canChangeSettings && it.canTogglePause }?.let { !it.paused },
+            onPause = vm::setPaused)
         ui.acceptAll?.let { on -> AcceptAllSwitch(on, ui.canChangeSettings, ui.acceptAllSaving, onSet = vm::setAcceptAll) }
         if (showInfo) SessionInfoSheet(
             seat = ui.seat, live = ui.live, seatId = vm.seatId, socketConnected = ui.socketConnected,
@@ -364,6 +371,11 @@ private fun SeatHeader(
     restartPlanning: Boolean,
     onPlanRestart: () -> Unit,
     onRestart: (confirmProtected: Boolean, force: Boolean) -> Unit,
+    /** The seat's pause badge ("Paused since 14:02"); null when it is not paused. */
+    pause: String? = null,
+    /** Pause (true) or Resume (false) offered in the menu; null when not: another sign-in, or paused only through its fleet. */
+    pauseTo: Boolean? = null,
+    onPause: (Boolean) -> Unit = {},
 ) {
     var confirm by remember { mutableStateOf(false) }
     var confirmStop by remember { mutableStateOf(false) }
@@ -415,6 +427,7 @@ private fun SeatHeader(
                 else -> Pill("live", StatusColors.info)
             }
             if (sidecar == false) Pill("no sidecar", StatusColors.bad)
+            if (pause != null) Pill("paused", StatusColors.paused)
             model?.let { Text(it, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)) }
             IconButton(onClick = onInfo) { Icon(Icons.Filled.Info, contentDescription = "Session info") }
             IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Session settings") }
@@ -460,6 +473,20 @@ private fun SeatHeader(
                     enabled = !lifecycle.acting,
                     onClick = { menu = false; confirmForce = true },
                 )
+                pauseTo?.let { to ->
+                    DropdownMenuItem(
+                        text = {
+                            Column {
+                                Text(if (to) "Pause seat" else "Resume seat")
+                                Text(if (to) "Interrupts its turn; model calls refused, sends held" else (pause ?: "") + ": it gets what was held",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        },
+                        leadingIcon = { Icon(if (to) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = null) },
+                        enabled = !lifecycle.acting,
+                        onClick = { menu = false; onPause(to) },
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text("Stop seat…") },
                     leadingIcon = { Icon(Icons.Filled.StopCircle, contentDescription = null) },

@@ -33,6 +33,8 @@ import dev.claudiverse.app.spawn.RestartIdleViewModel
 import dev.claudiverse.core.SpawnNotice
 import dev.claudiverse.app.trello.TrelloViewModel
 import dev.claudiverse.app.machines.MachinesViewModel
+import dev.claudiverse.app.spawn.FleetsViewModel
+import androidx.compose.material.icons.filled.Workspaces
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.DisposableEffect
@@ -198,6 +200,9 @@ fun AppRoot(
                     if (route == "restart-idle") IconButton(onClick = { nav.navigate("machines") }) {
                         Icon(Icons.Filled.Computer, contentDescription = "Machines")
                     }
+                    if (route == "seats") IconButton(onClick = { nav.navigate("fleets") }) {
+                        Icon(Icons.Filled.Workspaces, contentDescription = "Fleets")
+                    }
                     if (route == "seats") IconButton(onClick = { nav.navigate("profiles") }) {
                         Icon(Icons.Filled.Badge, contentDescription = "Profiles")
                     }
@@ -249,6 +254,7 @@ fun AppRoot(
             }
             composable("restart-idle") { RestartIdleScreen(viewModel { RestartIdleViewModel(app) }, onAutoRestart = { nav.navigate("auto-restart") }) }
             composable("auto-restart") { AutoRestartScreen(viewModel { AutoRestartViewModel(app) }) }
+            composable("fleets") { FleetsScreen(viewModel { FleetsViewModel(app) }) }
             composable("machines") { MachinesScreen(viewModel { MachinesViewModel(app) }) }
             composable("new-seat") {
                 NewSeatScreen(viewModel { NewSeatViewModel(app) }, onClose = { nav.popBackStack() })
@@ -395,6 +401,7 @@ private fun titleFor(route: String?, args: android.os.Bundle?): String = when {
     route == "auto-restart" -> "Auto-restart"
     route == "trello" -> "Trello write access"
     route == "machines" -> "Machines"
+    route == "fleets" -> "Fleets"
     route.startsWith("profile/") -> if (args?.getLong("id") == NEW_PROFILE) "New profile" else "Profile"
     else -> TABS.firstOrNull { it.route == route }?.label ?: "Claudiverse"
 }

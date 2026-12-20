@@ -440,6 +440,29 @@ class SeatViewModel(private val app: AppContainer, val seatId: Long) : ViewModel
         }
     }
 
+    /**
+     * Pause (freeze) or resume this seat: paused, its running turn is
+     * interrupted, its model calls refused and what is sent to it held; resumed,
+     * it gets what was held. A seat paused through its fleet resumes with it.
+     */
+    fun setPaused(paused: Boolean) {
+        state.update { it.copy(acting = true, notice = null) }
+        viewModelScope.launch {
+            val notice = try {
+                val seat = app.api.setSeatPaused(seatId, paused)
+                state.update { it.copy(seat = seat) }
+                if (paused) "Paused: model calls refused, sends held until it resumes" else "Resumed: it gets what was held"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val why = if ((e as? ApiException)?.httpStatus == 403) "this sign-in may not pause seats" else e.message
+                "${if (paused) "Not paused" else "Not resumed"}: $why"
+            }
+            state.update { it.copy(acting = false, notice = notice) }
+            refreshSeat()
+        }
+    }
+
     /** The screen is visible again: a socket may have died while it was not. */
     fun onResume() = app.socket.checkAlive()
 

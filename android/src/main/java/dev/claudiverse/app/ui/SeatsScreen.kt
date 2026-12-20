@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.claudiverse.core.HumanRequest
 import dev.claudiverse.core.Seat
+import dev.claudiverse.core.pausedByFleetOnly
 import dev.claudiverse.core.QueuedMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -282,6 +283,8 @@ private fun SeatRow(seat: Seat, queued: Int, request: HumanRequest?, onClick: ()
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ActivityPill(seat.status, seat.activity)
             if (request != null) Pill("needs you", StatusColors.attention)
+            // Frozen by the operator: its own pause, or its fleet's.
+            if (seat.paused) Pill(if (seat.pausedByFleetOnly) "paused · fleet" else "paused", StatusColors.paused)
             if (seat.isRunner) OutlinedPill("runner")
             if (queued > 0) Pill("$queued queued", StatusColors.info)
             // Shells, monitors, subagents and workflows it runs in the background, as the server counts them.

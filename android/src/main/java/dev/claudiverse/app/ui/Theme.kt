@@ -85,5 +85,7 @@ object StatusColors {
     val info = Nord.n8
     /** A seat asking for the operator: Aurora orange, apart from every activity colour. */
     val attention = Nord.orange
+    /** Frozen by the operator (a seat's or a fleet's pause): Aurora purple, apart from activity and attention. */
+    val paused = Nord.purple
     val onStatus = Nord.n0
 }
