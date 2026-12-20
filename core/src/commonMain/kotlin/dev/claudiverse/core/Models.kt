@@ -61,6 +61,15 @@ data class Seat(
     val isProtected: Boolean = false,
     /** Background tasks running or pending (shells, monitors, workflows, subagents), from the seat list. */
     val backgroundRunning: Int = 0,
+    /**
+     * Frozen by the operator ([PauseState]): its own pause or its fleet's.
+     * It keeps running but does no work; what is sent to it is held.
+     */
+    val paused: Boolean = false,
+    /** "seat" (its own pause) or "fleet" (its fleet's, [pausedFleet]); null when not paused. */
+    val pausedReason: String? = null,
+    val pausedSince: String? = null,
+    val pausedFleet: String? = null,
 ) {
     /**
      * Its name in lists: the title for a profile's seat (the name the operator
@@ -110,6 +119,10 @@ data class Seat(
             accessExplicit = o.flag("access_explicit"),
             notifyGrant = o.bool("notify_grant"),
             notifyUntil = o.str("notify_until"),
+            paused = o.flag("paused"),
+            pausedReason = o.str("paused_reason"),
+            pausedSince = o.str("paused_since"),
+            pausedFleet = o.str("paused_fleet"),
         )
     }
 }
@@ -511,6 +524,10 @@ data class SendResult(
     val messageId: String? = null,
     /** For status "held": when the server hands it to the seat at the latest, ms. */
     val deliverAtMs: Long? = null,
+    /** Held because the seat (or its fleet) is paused: it goes when the seat resumes, not within 15 s. */
+    val paused: Boolean = false,
+    /** The server's sentence for a paused hold ("…is paused by the operator…"). */
+    val reason: String? = null,
 ) {
     val delivered: Boolean get() = status == "delivered"
 
@@ -607,9 +624,9 @@ data class FleetRunner(
 }
 
 /** A running seat of a fleet: origin "manual" for members (ipsum-admin, lorem-admin), "runner" for workers. */
-data class FleetSeat(val id: Long, val title: String, val origin: String?, val host: String?) {
+data class FleetSeat(val id: Long, val title: String, val origin: String?, val host: String?, val paused: Boolean = false) {
     companion object {
-        fun from(o: JsonObject) = FleetSeat(o.requireLong("id"), o.text("title"), o.str("origin"), o.str("host"))
+        fun from(o: JsonObject) = FleetSeat(o.requireLong("id"), o.text("title"), o.str("origin"), o.str("host"), o.flag("paused"))
     }
 }
 
@@ -630,8 +647,15 @@ data class Fleet(
     val runners: List<FleetRunner>,
     val seats: List<FleetSeat>,
     val members: List<FleetMember> = emptyList(),
-    /** Paused by the operator: a batch restart leaves it out by default, and auto-restart never touches it. */
+    /**
+     * Paused (frozen) by the operator: its seats' model calls are refused and
+     * what is sent to them held, its runner slots claim nothing; a batch
+     * restart leaves it out by default, and auto-restart never touches it.
+     */
     val paused: Boolean = false,
+    val pausedSince: String? = null,
+    /** Who paused it (the sign-in), when the server says. */
+    val pausedBy: String? = null,
     /** The fleet's own auto-restart setting; null when it has none and follows the global one. */
     val autoRestart: AutoRestartOverride? = null,
     /** What applies to its seats: the override over the global setting; null from a server without auto-restart. */
@@ -640,6 +664,8 @@ data class Fleet(
     companion object {
         fun from(o: JsonObject) = Fleet(
             paused = o.flag("paused"),
+            pausedSince = o.str("paused_since"),
+            pausedBy = o.str("paused_by"),
             autoRestart = AutoRestartOverride.from(o.obj("auto_restart")),
             autoRestartEffective = o.obj("auto_restart_effective")?.let { AutoRestart.from(it) },
             fleet = o.requireStr("fleet"),

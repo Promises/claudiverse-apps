@@ -43,7 +43,8 @@ class Sends(private val api: Api, private val outbox: Outbox, private val seatId
             when (r.status) {
                 "delivered", "held" -> {
                     r.messageId?.let { track(SentPrompt(it, text, interrupt, nowMs())) }
-                    null
+                    // Held for a paused seat: taken, and it goes when the seat resumes; said, not an error.
+                    if (r.paused) heldNotice(r.reason) else null
                 }
                 "refused" -> "Not delivered: ${r.hint ?: r.status}"
                 "busy" -> {

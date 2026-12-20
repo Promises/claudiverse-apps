@@ -177,7 +177,7 @@ class Api internal constructor(private val access: () -> ServerAccess, private v
         }
         val o = post(listOf("notify", "send"), body)
         return SendResult(o.text("status"), o.str("hint") ?: o.str("error"), o.str("message_id") ?: o.long("message_id")?.toString(),
-            parseServerTime(o.str("deliver_at")))
+            parseServerTime(o.str("deliver_at")), paused = o.flag("paused"), reason = o.str("reason"))
     }
 
     /**
@@ -510,6 +510,22 @@ class Api internal constructor(private val access: () -> ServerAccess, private v
     /** Every fleet with its runner spaces (from cv-runner's heartbeat) and its running seats. */
     @Throws(Exception::class)
     suspend fun fleets(): List<Fleet> = getList(listOf("fleets"), "fleets").map(Fleet::from)
+
+    /**
+     * Pause (freeze) or resume a whole fleet: its seats' running turns are
+     * interrupted once, their model calls refused and what is sent to them
+     * held, its runner slots claim nothing, until it resumes. App or super token.
+     */
+    @Throws(Exception::class)
+    suspend fun setFleetPaused(fleet: String, paused: Boolean): FleetPause =
+        FleetPause.from(call(HttpMethod.Patch, listOf("fleets", fleet), json = buildJsonObject { put("paused", paused) }))
+
+    /** Pause or resume one seat (kept by its title, so it outlives restarts); the seat's row as it is now. App or super token. */
+    @Throws(Exception::class)
+    suspend fun setSeatPaused(seatId: Long, paused: Boolean): Seat {
+        val o = post(listOf("sessions", "$seatId", "pause"), buildJsonObject { put("paused", paused) })
+        return Seat.from(o.obj("session") ?: o)
+    }
 
     /** The global auto-restart setting (GET /api/settings): off and 300 s when none is stored; null from a server without auto-restart (404). */
     @Throws(Exception::class)
