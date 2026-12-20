@@ -173,6 +173,9 @@ struct SeatRow: View {
                 HStack(spacing: 4) {
                     Text(seat.label).lineLimit(1).fontWeight(needsYou == nil ? .regular : .semibold)
                     if seat.canNotify { Image(systemName: "bell").font(.caption2).foregroundStyle(.secondary) }
+                    if let paused = pauseLabel(seat: seat) {
+                        Image(systemName: "pause.circle.fill").font(.caption).foregroundStyle(Theme.busy).help(paused)
+                    }
                 }
                 if let needsYou {
                     Text(needsYou.summary).font(.caption).foregroundStyle(Theme.attention).lineLimit(2)

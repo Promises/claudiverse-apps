@@ -195,6 +195,7 @@ struct PoolView: View {
             VStack(alignment: .leading, spacing: 14) {
                 // The week at a glance first: the subscriptions' capacity and what used it.
                 CapacitySection()
+                FleetsPauseSection()
                 Divider()
                 HStack(spacing: 8) {
                     Text("Server").font(.headline)

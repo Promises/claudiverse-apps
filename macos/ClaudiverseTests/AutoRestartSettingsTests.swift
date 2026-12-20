@@ -5,7 +5,7 @@ import XCTest
 /// Auto-restart settings: the minutes the field takes, the override a fleet's row sends, and what applies to a fleet.
 final class AutoRestartSettingsTests: XCTestCase {
     private func fleet(paused: Bool = false, override: AutoRestartOverride?, effective: AutoRestart?) -> Fleet {
-        Fleet(fleet: "lorem-fleet", runners: [], seats: [], members: [], paused: paused, autoRestart: override, autoRestartEffective: effective)
+        Fleet(fleet: "lorem-fleet", runners: [], seats: [], members: [], paused: paused, pausedSince: nil, pausedBy: nil, autoRestart: override, autoRestartEffective: effective)
     }
 
     func testMinutesStayInTheServersBounds() {

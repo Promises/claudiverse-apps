@@ -8,7 +8,8 @@ final class FleetRosterTests: XCTestCase {
         Seat(id: id, title: title, displayTitle: nil, status: status, activity: nil, type: nil, model: nil, lastActivityAt: nil,
              host: nil, fleet: fleet, origin: origin, canNotify: false, workingDirectory: nil, insertedAt: nil, mode: nil,
              claudeSessionId: nil, clientVersion: nil, conversationId: nil, access: nil, accessExplicit: false, notifyGrant: nil,
-             notifyUntil: nil, profileId: nil, isProtected: false, backgroundRunning: 0)
+             notifyUntil: nil, profileId: nil, isProtected: false, backgroundRunning: 0,
+             paused: false, pausedReason: nil, pausedSince: nil, pausedFleet: nil)
     }
 
     private var seats: [Seat] {

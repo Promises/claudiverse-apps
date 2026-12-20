@@ -174,6 +174,10 @@ struct SeatDetailView: View {
         ToolbarItem {
             if let title = s.seat?.title { AcceptAllSwitch(title: title) }
         }
+        ToolbarItem {
+            // The seat list's row: it carries the pause as soon as the list is read again after a change.
+            if let seat = s.seat { SeatPauseControl(seat: app.seats.first { $0.id == seat.id } ?? seat) }
+        }
         ToolbarItemGroup {
             if let seat = s.seat, seat.canResume {
                 Button { model.session.resume() } label: { Label("Resume", systemImage: "play.fill") }.disabled(s.acting)
