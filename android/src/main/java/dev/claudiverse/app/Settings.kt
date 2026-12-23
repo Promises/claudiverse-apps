@@ -16,6 +16,9 @@ data class ServerConfig(
     val autoConnect: Boolean = true,
     /** Keep a watcher running that notifies when a seat asks for the operator. */
     val notifyRequests: Boolean = true,
+    /** Let adb in through the app's VPN, which then carries only [tunnelSubnets] (see AdbTunnel). */
+    val adbThroughVpn: Boolean = false,
+    val tunnelSubnets: String = "",
 ) {
     /** What the API reads on every call. */
     val access: ServerAccess get() = ServerAccess(baseUrl, token, author)
@@ -40,6 +43,11 @@ class Settings(context: Context) {
         get() = prefs.getString(KEY_PROFILE, null)
         set(value) = prefs.edit().putString(KEY_PROFILE, value).apply()
 
+    /** The profile's own routing while adb mode replaces it; null when the profile carries its own. */
+    var profileRouting: String?
+        get() = prefs.getString(KEY_ROUTING, null)
+        set(value) = prefs.edit().putString(KEY_ROUTING, value).apply()
+
     fun save(config: ServerConfig) {
         val normalised = config.copy(
             baseUrl = config.baseUrl.trim().trimEnd('/'),
@@ -52,6 +60,8 @@ class Settings(context: Context) {
             .putString(KEY_AUTHOR, normalised.author)
             .putBoolean(KEY_AUTO, normalised.autoConnect)
             .putBoolean(KEY_NOTIFY, normalised.notifyRequests)
+            .putBoolean(KEY_ADB, normalised.adbThroughVpn)
+            .putString(KEY_SUBNETS, normalised.tunnelSubnets)
             .apply()
         state.value = normalised
     }
@@ -62,6 +72,8 @@ class Settings(context: Context) {
         author = prefs.getString(KEY_AUTHOR, null) ?: ServerAccess.DEFAULT_AUTHOR,
         autoConnect = prefs.getBoolean(KEY_AUTO, true),
         notifyRequests = prefs.getBoolean(KEY_NOTIFY, true),
+        adbThroughVpn = prefs.getBoolean(KEY_ADB, false),
+        tunnelSubnets = prefs.getString(KEY_SUBNETS, "") ?: "",
     )
 
     private companion object {
@@ -71,5 +83,8 @@ class Settings(context: Context) {
         const val KEY_AUTO = "auto_connect"
         const val KEY_NOTIFY = "notify_requests"
         const val KEY_PROFILE = "vpn_profile_uuid"
+        const val KEY_ROUTING = "vpn_profile_routing"
+        const val KEY_ADB = "vpn_adb"
+        const val KEY_SUBNETS = "vpn_subnets"
     }
 }

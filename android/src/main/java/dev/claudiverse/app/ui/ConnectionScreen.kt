@@ -48,6 +48,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import dev.claudiverse.app.ServerConfig
 import dev.claudiverse.app.vpn.VpnProfileInfo
+import dev.claudiverse.app.vpn.parseSubnets
 import dev.claudiverse.app.vpn.VpnState
 import de.blinkt.openvpn.core.ConnectionStatus
 import kotlinx.coroutines.launch
@@ -73,7 +74,7 @@ fun ConnectionScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        VpnCard(vpn, profile, onImport, onConnect, onDisconnect, onSaveCredentials)
+        VpnCard(vpn, profile, config, onSaveConfig, onImport, onConnect, onDisconnect, onSaveCredentials)
         AccountCard(config, account)
         ServerCard(config, onSaveConfig, testServer)
         NotifyCard(config, onSaveConfig, requestsSupported, onTrello)
@@ -281,6 +282,8 @@ private fun NotifyCard(config: ServerConfig, onSave: (ServerConfig) -> Unit, sup
 private fun VpnCard(
     vpn: VpnState,
     profile: VpnProfileInfo?,
+    config: ServerConfig,
+    onSaveConfig: (ServerConfig) -> Unit,
     onImport: () -> Unit,
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
@@ -293,7 +296,8 @@ private fun VpnCard(
                 VpnPill(vpn)
             }
             Text(
-                "Only this app's traffic goes through the tunnel; the rest of the phone is untouched. " +
+                (if (config.adbThroughVpn) "Only this app and adb use the tunnel, and only for the subnets below; the rest of the phone is untouched. "
+                else "Only this app's traffic goes through the tunnel; the rest of the phone is untouched. ") +
                     "Android has one VPN slot, so connecting replaces any other VPN that is up.",
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -314,8 +318,50 @@ private fun VpnCard(
                 }
                 OutlinedButton(onClick = onImport) { Text(if (profile == null) "Import .ovpn" else "Replace profile") }
             }
+            if (profile != null) AdbThroughVpn(config) { changed ->
+                onSaveConfig(changed)
+                // The tunnel takes its apps and routes when it starts: start it again if it is up.
+                if (!vpn.idle) onConnect()
+            }
         }
     }
+}
+
+/** Let adb in through the tunnel, for the subnets named here: off by default. */
+@Composable
+private fun AdbThroughVpn(config: ServerConfig, onSave: (ServerConfig) -> Unit) {
+    var on by remember(config.adbThroughVpn) { mutableStateOf(config.adbThroughVpn) }
+    var text by remember(config.tunnelSubnets) { mutableStateOf(config.tunnelSubnets) }
+    val subnets = parseSubnets(text)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Let adb in through the VPN", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Switch(on, {
+            on = it
+            // Off takes effect at once; on needs its subnets first.
+            if (!it && config.adbThroughVpn) onSave(config.copy(adbThroughVpn = false))
+            if (it && subnets.usable) onSave(config.copy(adbThroughVpn = true, tunnelSubnets = text.trim()))
+        })
+    }
+    if (!on) return
+    OutlinedTextField(
+        text, { text = it }, label = { Text("Subnets through the VPN") },
+        placeholder = { Text("198.51.100.0/24 203.0.113.0/24") },
+        isError = subnets.bad.isNotEmpty(),
+        supportingText = {
+            Text(if (subnets.bad.isNotEmpty()) "Not a subnet: ${subnets.bad.joinToString(", ")}" else "Include the VPN's own subnet, where the computer is")
+        },
+        modifier = Modifier.fillMaxWidth(),
+    )
+    OutlinedButton(
+        onClick = { onSave(config.copy(adbThroughVpn = true, tunnelSubnets = text.trim())) },
+        enabled = subnets.usable && (!config.adbThroughVpn || text.trim() != config.tunnelSubnets),
+    ) { Text("Save subnets") }
+    Text(
+        "Computers the VPN lets through can then try to connect with adb; the phone still asks before it trusts one. " +
+            "adb must listen on the network: run \"adb tcpip 5555\" once after each restart of the phone. " +
+            "The VPN's own DNS is not used in this mode.",
+        style = MaterialTheme.typography.bodySmall,
+    )
 }
 
 @Composable

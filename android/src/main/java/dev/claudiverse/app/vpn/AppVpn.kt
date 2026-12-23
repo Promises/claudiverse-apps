@@ -47,9 +47,10 @@ data class VpnProfileInfo(
  * The app's own tunnel.
  *
  * The OpenVPN core runs in-process (its service lives in this APK), and the
- * profile allows exactly one app through the tunnel: this one. Android routes
- * only this package's traffic into the VPN, so the rest of the phone keeps its
- * normal network. The system still has one VPN slot, so connecting replaces any
+ * profile allows exactly one app through the tunnel: this one (and Android's
+ * `shell` user when adb is let in, see AdbTunnel). Android routes only this
+ * package's traffic into the VPN, so the rest of the phone keeps its normal
+ * network. The system still has one VPN slot, so connecting replaces any
  * other VPN that is up.
  */
 class AppVpn(private val context: Context, private val settings: Settings) {
@@ -105,7 +106,9 @@ class AppVpn(private val context: Context, private val settings: Settings) {
         }
         val profile = parser.convertProfile()
         profile.mName = displayName.removeSuffix(".ovpn").ifBlank { "claudiverse" }
-        restrictToThisApp(profile)
+        // The new profile brings its own routing: what was kept belonged to the old one.
+        settings.profileRouting = null
+        limitTunnel(profile)
 
         val manager = ProfileManager.getInstance(context)
         val previous = profile()
@@ -137,7 +140,7 @@ class AppVpn(private val context: Context, private val settings: Settings) {
         val profile = profile() ?: return false
         // Re-assert on every start: a profile saved by an older build, or edited
         // by the core, must never widen to the whole phone.
-        restrictToThisApp(profile)
+        limitTunnel(profile)
         ProfileManager.saveProfile(context, profile)
         VPNLaunchHelper.startOpenVpn(profile, context, "claudiverse app", true)
         return true
@@ -156,9 +159,25 @@ class AppVpn(private val context: Context, private val settings: Settings) {
         }, Context.BIND_AUTO_CREATE)
     }
 
-    private fun restrictToThisApp(profile: VpnProfile) {
+    /**
+     * This app only, or this app and adb over the named subnets when the user
+     * let adb in. Turning that off puts the profile's own routing back.
+     */
+    private fun limitTunnel(profile: VpnProfile) {
+        val config = settings.config.value
+        val subnets = parseSubnets(config.tunnelSubnets)
+        // The core cannot allow a package it does not see, so ask first.
+        val adb = config.adbThroughVpn && subnets.usable &&
+            runCatching { context.packageManager.getApplicationInfo(SHELL_PACKAGE, 0) }.isSuccess
         profile.mAllowedAppsVpnAreDisallowed = false
-        profile.mAllowedAppsVpn = hashSetOf(context.packageName)
+        profile.mAllowedAppsVpn = if (adb) hashSetOf(context.packageName, SHELL_PACKAGE) else hashSetOf(context.packageName)
         profile.mAllowAppVpnBypass = false
+        if (adb) {
+            if (settings.profileRouting == null) settings.profileRouting = ProfileRouting.of(profile).toJson()
+            ProfileRouting.only(tunnelRoutes(subnets.good, config.baseUrl)).applyTo(profile)
+        } else settings.profileRouting?.let { kept ->
+            ProfileRouting.fromJson(kept).applyTo(profile)
+            settings.profileRouting = null
+        }
     }
 }
