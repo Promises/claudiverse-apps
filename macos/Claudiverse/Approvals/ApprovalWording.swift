@@ -11,7 +11,11 @@ enum ApprovalWording {
     static func otherKeyForPaired(_ name: String) -> String { "\(name) is paired with another key. Unless you set it up anew yourself, somebody may be pretending to be it. If you did, use New Key… beside it." }
     static func replacedBefore(_ name: String) -> String { "This is a key of \(name) that you replaced. If it really is in use again, remove \(name) and pair it anew." }
     static let replacedKey = "Signed with a replaced key"
-    static func replaced(on date: String, says: String) -> String { "You replaced this key on \(date). Whoever has it can have made this up, the report too. It says: \(says)." }
+    /// What its report claims is named as a claim, and only when there is one.
+    static func replaced(on date: String, _ standing: Standing) -> String {
+        let text = "You replaced this key on \(date). Whoever has it can have made this up"
+        return if case .over(let o) = onEnum(of: standing) { "\(text), and the report, which says: \(title(o.result))." } else { "\(text)." }
+    }
     static let ownKey = "This is this Mac's own refuse key."
     static let setUpSafely = "Do this from an administrator account in which no seat runs. In a terminal that seats can reach, the password and what the screen shows can be faked."
 

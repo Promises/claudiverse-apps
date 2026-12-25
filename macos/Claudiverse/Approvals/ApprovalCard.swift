@@ -55,12 +55,16 @@ struct ApprovalCard: View {
             Pill(text: item.replacedAt == nil ? ApprovalWording.title(judgement.standing) : ApprovalWording.replacedKey, color: ApprovalCard.color(item))
         }
         if let at = item.replacedAt {
-            Label(ApprovalWording.replaced(on: Date(timeIntervalSince1970: TimeInterval(at)).formatted(date: .abbreviated, time: .shortened), says: ApprovalWording.title(judgement.standing)),
-                  systemImage: "exclamationmark.triangle").foregroundStyle(Theme.attention)
+            Label {
+                Text(verbatim: ApprovalWording.replaced(on: Date(timeIntervalSince1970: TimeInterval(at)).formatted(date: .abbreviated, time: .shortened), judgement.standing))
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
+        } else {
+            // Not for a replaced key: nothing its reports say is a fact.
+            if let text = ApprovalWording.explanation(judgement.standing) { Text(text).foregroundStyle(.secondary) }
+            if case .over(let o) = onEnum(of: judgement.standing), let took = ApprovalWording.duration(o.result) { Text("Took \(took)").foregroundStyle(.secondary) }
         }
-        if let text = ApprovalWording.explanation(judgement.standing) { Text(text).foregroundStyle(.secondary) }
         if item.isOpen, item.row.state != "open" { Text(ApprovalWording.serverSaysOver).foregroundStyle(.secondary) }
-        if case .over(let o) = onEnum(of: judgement.standing), let took = ApprovalWording.duration(o.result) { Text("Took \(took)").foregroundStyle(.secondary) }
         if item.isOpen { RequestDetail(request: request) } else {
             DisclosureGroup("What it asked for", isExpanded: $expanded) { if expanded { RequestDetail(request: request).padding(.top, 8) } }
         }

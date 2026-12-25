@@ -148,6 +148,9 @@ final class ApprovalsModelTests: XCTestCase {
         let made = try XCTUnwrap(m.items.first { standing($0).contains("Ran") })
         XCTAssertNotNil(made.replacedAt)
         XCTAssertEqual(ApprovalCard.color(made), Theme.muted)
+        func notice(_ i: ApprovalItem) -> String { if case .valid(_, _, let j) = i.content { ApprovalWording.replaced(on: "1 Jan", j.standing) } else { "" } }
+        XCTAssertEqual(notice(made), "You replaced this key on 1 Jan. Whoever has it can have made this up, and the report, which says: Ran, exit code 0.")
+        XCTAssertEqual(notice(old), "You replaced this key on 1 Jan. Whoever has it can have made this up.", "no report, so none is spoken of")
         XCTAssertEqual(m.pairings.objection(toMachine: machine.spki, hostId: nil), ApprovalWording.replacedBefore("Lorem box"))
         relay.add(host: 3, name: "lorem", key: machine.spki)
         await m.refresh()
