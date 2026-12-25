@@ -167,19 +167,21 @@ class WatchService : Service() {
     private fun canNotify() = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
         ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    private fun requestNotification(r: HumanRequest): Notification =
-        NotificationCompat.Builder(this, CHANNEL_REQUESTS)
+    private fun requestNotification(r: HumanRequest): Notification {
+        val alert = requestAlert(r)
+        return NotificationCompat.Builder(this, CHANNEL_REQUESTS)
             .setSmallIcon(R.drawable.ic_stat_claudiverse)
-            // The page for approvals hangs on no real seat: it opens the list of what waits.
-            .setContentTitle(if (r.isAdminApprovals) "Approval needed" else "${r.seatTitle} needs you")
-            .setContentText(r.summary)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(listOfNotNull(r.summary, r.detail).joinToString("\n\n")))
+            .setContentTitle(alert.title)
+            .setContentText(alert.text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(alert.full))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_SOUND)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setAutoCancel(true)
+            // The page for approvals hangs on no real seat: it opens the list of what waits.
             .setContentIntent(if (r.isAdminApprovals) openApprovals(this) else openSeat(this, r.sessionId, r.seatTitle))
             .build()
+    }
 
     private fun ongoing(): Notification =
         NotificationCompat.Builder(this, CHANNEL_WATCHING)
