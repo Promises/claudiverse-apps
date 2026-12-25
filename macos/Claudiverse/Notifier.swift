@@ -15,6 +15,8 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     @ObservationIgnored var onOpen: ((Int64) -> Void)?
     /// A Trello write request's notification was clicked.
     @ObservationIgnored var onOpenTrello: (() -> Void)?
+    /// The notification that a machine asks for an approval was clicked.
+    @ObservationIgnored var onOpenApprovals: (() -> Void)?
     /// False when macOS has notifications for this app switched off; nil until known.
     private(set) var allowed: Bool?
     /// What each seat was last notified for: its request id and when the request last changed.
@@ -23,6 +25,9 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     /// The same for Trello write requests, by request id.
     @ObservationIgnored private var toldTrello: [Int64: String] = [:]
     @ObservationIgnored private var firstTrello = true
+    /// The same for the page that a machine asks for an approval; there is one at most.
+    @ObservationIgnored private var toldApprovals: String?
+    @ObservationIgnored private var firstApprovals = true
     @ObservationIgnored private var seatsAsking = 0
     @ObservationIgnored private var trelloAsking = 0
 
@@ -113,8 +118,33 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         updateBadge()
     }
 
+    /**
+     * A machine asks for an admin approval. The words are ours and fixed:
+     * nothing the server or a seat wrote belongs on a lock screen here.
+     */
+    func updateApprovals(_ page: HumanRequest?) {
+        let center = UNUserNotificationCenter.current()
+        let stamp = page.map { "\($0.id)@\($0.updatedAt ?? "")" }
+        if let stamp, stamp != toldApprovals, !firstApprovals {
+            let content = UNMutableNotificationContent()
+            content.title = "Admin approval"
+            content.body = "A machine asks to run a command as root."
+            content.sound = Self.sound
+            content.userInfo = ["approvals": true]
+            center.add(UNNotificationRequest(identifier: Self.approvalsId, content: content, trigger: nil)) { error in
+                log.notice("notification for an admin approval: \(error?.localizedDescription ?? "posted", privacy: .public)")
+            }
+        }
+        if stamp == nil { center.removeDeliveredNotifications(withIdentifiers: [Self.approvalsId]) }
+        toldApprovals = stamp
+        firstApprovals = false
+        updateBadge()
+    }
+
+    private static let approvalsId = "admin-approvals"
+
     private func updateBadge() {
-        let n = seatsAsking + trelloAsking
+        let n = seatsAsking + trelloAsking + (toldApprovals == nil ? 0 : 1)
         NSApplication.shared.dockTile.badgeLabel = n == 0 ? nil : "\(n)"
     }
 
@@ -154,6 +184,10 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         let info = response.notification.request.content.userInfo
         if info["trello"] != nil {
             await MainActor.run { onOpenTrello?() }
+            return
+        }
+        if info["approvals"] != nil {
+            await MainActor.run { onOpenApprovals?() }
             return
         }
         guard let seat = info["seat"] as? Int64 else { return }

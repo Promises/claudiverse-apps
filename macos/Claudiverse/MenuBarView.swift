@@ -18,6 +18,7 @@ struct MenuBarView: View {
             NotificationsOffNote(notifier: model.notifier)
             switch model.phase {
             case .signedIn:
+                ApprovalsRow()
                 TrelloRequestsStack()
                 if model.needsYou.isEmpty {
                     Text("No seat is asking for you.").foregroundStyle(.secondary).font(.callout)
@@ -55,7 +56,10 @@ struct MenuBarView: View {
         }
         .padding(14)
         .frame(width: 340)
-        .onAppear { if model.openMainWindow == nil { model.openMainWindow = { openWindow(id: "main") } } }
+        .onAppear {
+            if model.openMainWindow == nil { model.openMainWindow = { openWindow(id: "main") } }
+            if model.openApprovalsWindow == nil { model.openApprovalsWindow = { openWindow(id: "approvals") } }
+        }
     }
 }
 

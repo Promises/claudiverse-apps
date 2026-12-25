@@ -41,6 +41,7 @@ struct MainView: View {
                     .keyboardShortcut("n", modifiers: .command)
                     .help("Start a seat on a machine (⌘N)")
             }
+            ToolbarItem(placement: .navigation) { ApprovalsButton() }
             ToolbarItem(placement: .navigation) {
                 Button { model.restartScope = RestartScope(host: nil) } label: {
                     Label("Restart idle seats", systemImage: "arrow.triangle.2.circlepath")

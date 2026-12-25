@@ -1,4 +1,9 @@
+@file:OptIn(ExperimentalObjCName::class)
+
 package dev.claudiverse.approval
+
+import kotlin.experimental.ExperimentalObjCName
+import kotlin.native.ObjCName
 
 /**
  * One command a machine asks to run as root. There is no way to make one but
@@ -6,6 +11,7 @@ package dev.claudiverse.approval
  * signed. Its strings come from a program that may want to deceive: show each
  * through [display] and none in any other way.
  */
+@ObjCName(swiftName = "AdminRequest")
 public class Request internal constructor(
     /** The request hash: what an answer is about. Of the bytes whose signature was checked. */
     public val hash: String,
@@ -45,12 +51,15 @@ public const val NOT_CHECKED: String =
     "Not checked: files named inside a longer text, files the program opens by itself, " +
         "and files a service fills with users' text, such as logs."
 
+@ObjCName(swiftName = "AdminScript")
 public class Script internal constructor(public val path: String, public val text: String)
 
 /** Argument [index] of a request, and the first [path] in it that somebody else can change. */
+@ObjCName(swiftName = "AdminChangeable")
 public data class Changeable(val index: Int, val path: String)
 
 /** Who asked: [uid] and [pid] from the machine's kernel, [process] a name its owner can choose. */
+@ObjCName(swiftName = "AdminCaller")
 public data class Caller(val uid: Long, val pid: Long, val process: String)
 
 /** Opens a request. [trusted] gives the key pinned at pairing for a key id, or null. */
