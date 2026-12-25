@@ -35,6 +35,13 @@ public class Judgement internal constructor(public val standing: Standing, publi
  * [here] is what this device keeps of it. [results] are the texts of all
  * results that came under its hash, in any order, also those that are
  * nothing valid. [trusted] gives the key pinned at pairing for a key id.
+ * An alarm belongs above the standing: "ran" with [Alarm.UnknownDevice] is
+ * true, and must not read as usual. So that alarms stay rare, pairing asks for
+ * the keys of the operator's other devices first: without them ([others]) every
+ * command those approved in the last 30 days is one. And when a machine is
+ * paired again with a new key, [trusted] still gives the old one for what was
+ * signed before, but not for anything new.
+ *
  * [now] is Unix time in seconds by this device's clock, which decides only
  * what is shown and never what the machine takes.
  */

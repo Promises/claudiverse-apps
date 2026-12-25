@@ -201,9 +201,11 @@ class AdminApprovals(private val api: Api, private val socket: PhoenixSocket, pr
         ch.join()
     }
 
-    /** Also forgets the requests: they hold commands and scripts, and whoever signs in next may be somebody else. */
+    /** Also forgets how far the results were read, and the requests: they hold commands and scripts, and whoever signs in next may be somebody else. */
     fun stop() = synchronized(lock) {
         watch++
+        // The next server's ids have nothing to do with this one's.
+        resultsReadTo = 0
         openState.value = emptyList()
         readState.value = ApprovalsRead.NotYet
         jobs.forEach { it.cancel() }
@@ -255,18 +257,24 @@ class AdminApprovals(private val api: Api, private val socket: PhoenixSocket, pr
      * has no valid result after its time.
      *
      * [store] therefore gets rows it has already: it drops one only when the
-     * envelope is exactly the same. If it throws, the page comes again.
+     * envelope is exactly the same. If it throws, the page comes again. After
+     * [stop] it is given nothing more of what was asked for before.
      */
     @Throws(Exception::class)
     suspend fun readResults(fromStart: Boolean = false, store: suspend (List<RelayedResult>) -> Unit) = readingResults.withLock {
-        if (fromStart) resultsReadTo = 0
+        val asked = synchronized(lock) {
+            if (fromStart) resultsReadTo = 0
+            watch
+        }
         do {
-            val page = api.adminResults(resultsReadTo)
+            val from = synchronized(lock) { resultsReadTo }
+            val page = api.adminResults(from)
             // Only ever forward, or it could go round for ever.
-            val last = page.results.maxOfOrNull { it.id }?.takeIf { it > resultsReadTo } ?: break
+            val last = page.results.maxOfOrNull { it.id }?.takeIf { it > from } ?: break
+            if (synchronized(lock) { watch != asked }) break
             store(page.results)
-            resultsReadTo = last
-        } while (page.more)
+            val goOn = synchronized(lock) { (watch == asked).also { if (it) resultsReadTo = last } }
+        } while (page.more && goOn)
     }
 
     /**

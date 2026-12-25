@@ -170,6 +170,29 @@ class AdminApprovalsTest {
         assertEquals(listOf(3L), a.read())
     }
 
+    /** Found in review: the Mac keeps one client across sign-out and sign-in, and ids start again on another server. */
+    @Test
+    fun anotherServerIsReadFromItsStart() = runTest {
+        var ids = listOf(48L, 49, 50)
+        val (_, a) = listing { ids }
+        assertEquals(3, a.read().size)
+        a.stop()
+        ids = listOf(1L, 2, 3)
+        assertEquals(listOf(1L, 2, 3), a.read())
+        // Stopped while a page is stored: the rest is not given, and nothing is remembered of it.
+        val got = ArrayList<Long>()
+        a.readResults(fromStart = true) { page -> got += page.map { it.id }; a.stop() }
+        assertEquals(listOf(1L, 2), got)
+        assertEquals(listOf(1L, 2, 3), a.read())
+    }
+
+    @Test
+    fun aPageAskedForBeforeStopIsNotStored() = runTest {
+        lateinit var a: AdminApprovals
+        a = approvals { a.stop(); json("""{"results":[${result(6)}],"more":false}""") }.second
+        assertEquals(emptyList(), a.read())
+    }
+
     /** What could not be stored comes again. */
     @Test
     fun aPageThatWasNotStoredIsNotPassedOver() = runTest {
