@@ -48,6 +48,20 @@ data class RelayedRequest(
 }
 
 /**
+ * How long a request can still be answered, for a list: "about 4 min left".
+ * By the server's word and this device's clock, so never more than a hint:
+ * only the machine decides what comes too late.
+ */
+fun RelayedRequest.timeLeft(now: Long = nowMs()): String {
+    val left = ((parseServerTime(expiresAt) ?: return "") - now) / 1_000
+    return when {
+        left <= 0 -> "its time is over"
+        left < 60 -> "less than a minute left"
+        else -> "about ${(left + 30) / 60} min left"
+    }
+}
+
+/**
  * A result as the server lists it, of the last 30 days. There can be several
  * for one request: whoever has the machine's host token can send false ones.
  */
@@ -137,6 +151,9 @@ val HumanRequest.isAdminApprovals: Boolean get() = seatTitle == APPROVALS_TITLE
 /** Only a JSON string is an envelope's text; an object would have to be written out again, and would not be what was signed. */
 private fun JsonObject.envelope(): String = (this["envelope"] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
 
+/** Whether an empty list means that nothing waits: only when it was [Read]. */
+enum class ApprovalsRead { NotYet, Read, Failed }
+
 /**
  * The requests that wait for an answer, kept current while something watches
  * them: read again on "admin_changed" from `operator:events`, on every
@@ -146,6 +163,9 @@ class AdminApprovals(private val api: Api, private val socket: PhoenixSocket, pr
     private val openState = MutableStateFlow<List<RelayedRequest>>(emptyList())
     /** Newest first, unchecked. */
     val open: StateFlow<List<RelayedRequest>> = openState.asStateFlow()
+
+    private val readState = MutableStateFlow(ApprovalsRead.NotYet)
+    val read: StateFlow<ApprovalsRead> = readState.asStateFlow()
 
     private val supportedState = MutableStateFlow(true)
     /** False when the server has no admin relay (404). */
@@ -185,6 +205,7 @@ class AdminApprovals(private val api: Api, private val socket: PhoenixSocket, pr
     fun stop() = synchronized(lock) {
         watch++
         openState.value = emptyList()
+        readState.value = ApprovalsRead.NotYet
         jobs.forEach { it.cancel() }
         jobs = emptyList()
         channel?.leave()
@@ -203,7 +224,12 @@ class AdminApprovals(private val api: Api, private val socket: PhoenixSocket, pr
             val asked = synchronized(lock) { watch }
             try {
                 val list = api.adminRequests()
-                synchronized(lock) { if (watch == asked) openState.value = list }
+                synchronized(lock) {
+                    if (watch == asked) {
+                        openState.value = list
+                        readState.value = ApprovalsRead.Read
+                    }
+                }
                 supportedState.value = true
             } catch (e: CancellationException) {
                 throw e
@@ -212,6 +238,7 @@ class AdminApprovals(private val api: Api, private val socket: PhoenixSocket, pr
                     supportedState.value = false
                     openState.value = emptyList()
                 }
+                synchronized(lock) { if (watch == asked) readState.value = ApprovalsRead.Failed }
                 CoreLog.info("admin requests not read: ${e.message}")
             }
         }

@@ -206,12 +206,13 @@ class AdminApprovalsTest {
             json("""{"requests":[${request(1, quoted(envelope))}]}""")
         }.second
         a.refresh()
-        assertEquals(1, a.open.value.size)
+        assertEquals(1 to ApprovalsRead.Read, a.open.value.size to a.read.value)
         a.stop()
-        assertEquals(0, a.open.value.size)
+        // Empty, but not "nothing waits".
+        assertEquals(0 to ApprovalsRead.NotYet, a.open.value.size to a.read.value)
         stopMeanwhile = true
         a.refresh()
-        assertEquals(0, a.open.value.size)
+        assertEquals(0 to ApprovalsRead.NotYet, a.open.value.size to a.read.value)
     }
 
     @Test
@@ -235,6 +236,7 @@ class AdminApprovalsTest {
         status = HttpStatusCode.BadGateway
         a.refresh()
         assertTrue(a.supported.value && a.open.value.size == 1)
+        assertEquals(ApprovalsRead.Failed, a.read.value)
         status = HttpStatusCode.NotFound
         a.refresh()
         assertFalse(a.supported.value || a.open.value.isNotEmpty())
@@ -275,5 +277,17 @@ class AdminApprovalsTest {
         fun page(title: String) = HumanRequest(1, 1, title, "A machine asks for an approval", null, null, null)
         assertTrue(page("admin-approvals").isAdminApprovals)
         assertFalse(page("lorem-worker").isAdminApprovals)
+    }
+
+    @Test
+    fun theTimeLeftIsRoughAndNeverNegative() {
+        val r = row.copy(expiresAt = "2026-12-25T10:10:00Z")
+        fun at(time: String) = r.timeLeft(parseServerTime("2026-12-25T10:$time" + "Z")!!)
+        assertEquals("about 10 min left", at("00:01"))
+        assertEquals("about 1 min left", at("09:00"))
+        assertEquals("less than a minute left", at("09:01"))
+        assertEquals("its time is over", at("10:00"))
+        assertEquals("its time is over", at("59:00"))
+        assertEquals("", row.timeLeft(0))
     }
 }

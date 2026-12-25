@@ -21,6 +21,7 @@ import dev.claudiverse.app.R
 import dev.claudiverse.core.HumanRequest
 import dev.claudiverse.core.PoolChange
 import dev.claudiverse.core.TrelloWriteRequest
+import dev.claudiverse.core.isAdminApprovals
 import dev.claudiverse.app.trello.trelloNotifyPlan
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
@@ -169,14 +170,15 @@ class WatchService : Service() {
     private fun requestNotification(r: HumanRequest): Notification =
         NotificationCompat.Builder(this, CHANNEL_REQUESTS)
             .setSmallIcon(R.drawable.ic_stat_claudiverse)
-            .setContentTitle("${r.seatTitle} needs you")
+            // The page for approvals hangs on no real seat: it opens the list of what waits.
+            .setContentTitle(if (r.isAdminApprovals) "Approval needed" else "${r.seatTitle} needs you")
             .setContentText(r.summary)
             .setStyle(NotificationCompat.BigTextStyle().bigText(listOfNotNull(r.summary, r.detail).joinToString("\n\n")))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_SOUND)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setAutoCancel(true)
-            .setContentIntent(openSeat(this, r.sessionId, r.seatTitle))
+            .setContentIntent(if (r.isAdminApprovals) openApprovals(this) else openSeat(this, r.sessionId, r.seatTitle))
             .build()
 
     private fun ongoing(): Notification =
@@ -203,7 +205,9 @@ class WatchService : Service() {
         const val EXTRA_TRELLO_REQUEST_ID = "dev.claudiverse.app.TRELLO_REQUEST_ID"
         const val EXTRA_SEAT_ID = "dev.claudiverse.app.SEAT_ID"
         const val EXTRA_SEAT_TITLE = "dev.claudiverse.app.SEAT_TITLE"
+        const val EXTRA_APPROVALS = "dev.claudiverse.app.APPROVALS"
         private const val ONGOING_ID = 0x0c1a
+        private const val APPROVALS_ID = 0x0c1b
         private const val REQUEST_BASE = 0x1000
         private const val REAUTH_BASE = 0x2000_0000
         private const val TRELLO_BASE = 0x3000_0000
@@ -214,6 +218,16 @@ class WatchService : Service() {
         private fun reauthId(accountId: Long) = REAUTH_BASE + (accountId % 0x0fff_ffff).toInt()
 
         private fun trelloId(requestId: Long) = TRELLO_BASE + (requestId % 0x0fff_ffff).toInt()
+
+        /** Opens the app on the list of machines that ask for an approval. */
+        fun openApprovals(context: Context): PendingIntent =
+            PendingIntent.getActivity(
+                context, APPROVALS_ID,
+                Intent(context, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    .putExtra(EXTRA_APPROVALS, true),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
 
         /** Opens the app on Trello write access, where this request is approved or denied. */
         fun openTrello(context: Context, requestId: Long): PendingIntent =

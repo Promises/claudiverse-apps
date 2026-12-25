@@ -103,6 +103,7 @@ fun AppRoot(
     openSeat: MutableStateFlow<SeatLink?>,
     openReauth: MutableStateFlow<Long?>,
     openTrello: MutableStateFlow<Long?>,
+    openApprovals: MutableStateFlow<Boolean>,
     vpnActions: VpnActions,
 ) {
     val nav = rememberNavController()
@@ -140,6 +141,13 @@ fun AppRoot(
         if (trelloLink == null) return@LaunchedEffect
         nav.navigate("trello") { launchSingleTop = true }
         openTrello.value = null
+    }
+    // A machine asks for an approval: the list of what waits.
+    val approvalsLink by openApprovals.collectAsStateWithLifecycle()
+    LaunchedEffect(approvalsLink) {
+        if (!approvalsLink) return@LaunchedEffect
+        nav.navigate("approvals") { launchSingleTop = true }
+        openApprovals.value = false
     }
 
     // New seat is a full-screen step (design): no app bar or tabs while it is open.
@@ -272,6 +280,13 @@ fun AppRoot(
                     }
                 }
             }
+            composable("approvals") {
+                DisposableEffect(Unit) {
+                    app.approvals.start()
+                    onDispose { app.approvals.stop() }
+                }
+                ApprovalsScreen(app.approvals)
+            }
             composable("trello") { TrelloScreen(viewModel { TrelloViewModel(app) }) }
             composable(
                 "seat/{id}?title={title}",
@@ -400,6 +415,7 @@ private fun titleFor(route: String?, args: android.os.Bundle?): String = when {
     route == "restart-idle" -> "Restart idle seats"
     route == "auto-restart" -> "Auto-restart"
     route == "trello" -> "Trello write access"
+    route == "approvals" -> "Approvals"
     route == "machines" -> "Machines"
     route == "fleets" -> "Fleets"
     route.startsWith("profile/") -> if (args?.getLong("id") == NEW_PROFILE) "New profile" else "Profile"

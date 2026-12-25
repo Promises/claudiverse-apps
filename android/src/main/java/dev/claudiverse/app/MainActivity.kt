@@ -45,6 +45,9 @@ class MainActivity : ComponentActivity() {
     /** A Trello write request to review, from its notification; AppRoot opens Trello write access and clears it. */
     private val openTrello = MutableStateFlow<Long?>(null)
 
+    /** Set by the notification of a machine that asks for an approval; AppRoot opens the list and clears it. */
+    private val openApprovals = MutableStateFlow(false)
+
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) toast("Without notifications you will not hear when a seat needs you")
     }
@@ -86,6 +89,7 @@ class MainActivity : ComponentActivity() {
                     openSeat = openSeat,
                     openReauth = openReauth,
                     openTrello = openTrello,
+                    openApprovals = openApprovals,
                     VpnActions(
                         profile = profile,
                         import = { picker.launch(arrayOf("*/*")) },
@@ -116,6 +120,10 @@ class MainActivity : ComponentActivity() {
         if (trello >= 0) {
             openTrello.value = trello
             intent?.removeExtra(WatchService.EXTRA_TRELLO_REQUEST_ID)
+        }
+        if (intent?.getBooleanExtra(WatchService.EXTRA_APPROVALS, false) == true) {
+            openApprovals.value = true
+            intent.removeExtra(WatchService.EXTRA_APPROVALS)
         }
         val id = intent?.getLongExtra(WatchService.EXTRA_SEAT_ID, -1) ?: -1
         if (id < 0) return

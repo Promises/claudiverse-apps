@@ -12,6 +12,7 @@ import dev.claudiverse.app.update.AppUpdates
 import dev.claudiverse.app.vpn.AppVpn
 import dev.claudiverse.app.vpn.AutoVpn
 import dev.claudiverse.core.ModelCatalogs
+import dev.claudiverse.core.AdminApprovals
 import dev.claudiverse.core.Api
 import dev.claudiverse.core.CoreLog
 import dev.claudiverse.core.HumanRequests
@@ -57,6 +58,9 @@ class AppContainer private constructor(context: Context) {
     fun watchTrello() = synchronized(this) { if (trelloWatchers++ == 0) trello.start() }
 
     fun unwatchTrello() = synchronized(this) { if (--trelloWatchers == 0) trello.stop() }
+
+    /** Machines that ask for an approval, while the list of them is on screen. */
+    val approvals = AdminApprovals(api, socket, scope)
 
     /** Machines' safe reboots and reopens (operator:events), while the Machines screen shows them. */
     val reboots = Reboots(socket, scope)
