@@ -22,6 +22,11 @@ targets:
     platform: macOS
     sources:
       - path: Claudiverse
+      # The font for admin commands, the approval module's own: distinct l I 1 and O 0, no ligatures. Its licence goes with it.
+      - path: ../approval/font/JetBrainsMonoNL-Regular.ttf
+        buildPhase: resources
+      - path: ../approval/font/OFL.txt
+        buildPhase: resources
     dependencies:
       # Built by build.sh (gradle :core:assembleClaudiverseCoreReleaseXCFramework). Static: nothing to embed.
       - framework: ../core/build/XCFrameworks/release/ClaudiverseCore.xcframework

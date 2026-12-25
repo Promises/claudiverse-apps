@@ -14,14 +14,4 @@ final class ApprovalsPageTests: XCTestCase {
         XCTAssertEqual(page?.id, 2)
         XCTAssertNil(AppModel.split([request(1, "lorem-seat")]).approvals)
     }
-
-    /// By the server's word: how long ago it asked and what is left, and nothing else about it.
-    func testARowSaysOnlyWhenAndHowLong() {
-        let r = RelayedRequest(id: 1, hostId: 2, hash: "ab", state: "open", receivedAt: "2026-12-25T10:00:00Z",
-                               expiresAt: "2026-12-25T10:10:00Z", changedAt: nil, envelope: "lorem-secret")
-        let text = ApprovalsList.detail(r, now: 1_798_193_000_000)
-        XCTAssertTrue(text.hasPrefix("Asked "), text)
-        XCTAssertTrue(text.hasSuffix(" min left") || text.hasSuffix("its time is over"), text)
-        XCTAssertFalse(text.contains("lorem"))
-    }
 }

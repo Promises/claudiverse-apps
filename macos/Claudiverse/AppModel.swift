@@ -83,6 +83,8 @@ final class AppModel {
     /// Whether an empty list means that nothing waits: only once it has been read.
     private(set) var approvalsRead = ApprovalsRead.notYet
     var openApprovalsWindow: (() -> Void)?
+    /// The same, opened and checked, for the approvals window.
+    @ObservationIgnored private(set) lazy var approvals = ApprovalsModel(client: client)
 
     /// Seats' requests for Trello write access waiting for the operator, newest first.
     private(set) var trelloOpen: [TrelloWriteRequest] = []
@@ -306,6 +308,7 @@ final class AppModel {
         approvalsPage = nil
         approvalsOpen = []
         approvalsRead = .notYet
+        approvals.clear()
         trelloOpen = []
         selectedSeat = nil
         email = nil
@@ -392,6 +395,10 @@ final class AppModel {
             },
             Task { [weak self, client] in
                 for await read in client.approvals.read { self?.approvalsRead = read }
+            },
+            Task { [weak self, client] in
+                // Something may have changed: an event, a reconnect, or 20 s have gone by.
+                for await _ in client.approvals.changes { await self?.approvals.refresh() }
             },
             Task { [weak self, client] in
                 for await _ in client.reboots.reboots { self?.rebootEvents += 1 }
