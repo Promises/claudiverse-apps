@@ -1,11 +1,11 @@
 package dev.claudiverse.approval
 
 /**
- * At the end of a row that goes on in the next. An arrow, not a return sign:
- * the string has no line break there. Escaped inside a string, so it cannot
+ * At the end of a row that goes on in the next. Not a return sign: the
+ * string has no line break there. Escaped inside a string, so it cannot
  * be imitated.
  */
-public const val WRAP_MARK: String = "\u2192"
+public const val WRAP_MARK: String = "\u00BB"
 
 /** Long enough for the longest escape, ‹U+10FFFF›, and the mark. */
 public const val MIN_COLUMNS: Int = 11

@@ -3,7 +3,7 @@ package dev.claudiverse.approval
 /** A message that is not what the protocol allows. Never shown as something to approve. */
 public class MalformedMessage(message: String) : Exception(message)
 
-/** A JSON value as the protocol uses them: there is no null, and numbers are integers. */
+/** A JSON value as the protocol uses them: there is no null, and numbers are integers from 0. */
 public sealed interface JsonValue {
     public data class Text(val value: String) : JsonValue
     public data class Number(val value: Long) : JsonValue
@@ -15,7 +15,7 @@ public sealed interface JsonValue {
 /**
  * Reads one JSON object, refusing everything two readers could understand
  * differently: invalid UTF-8, a byte order mark, a name that occurs twice, an
- * unpaired surrogate, a fraction or exponent, a number of 2^53 or more, null,
+ * unpaired surrogate, a sign, fraction or exponent, a number of 2^53 or more, null,
  * and anything but white space after the object.
  */
 public fun parseStrictJson(bytes: ByteArray): JsonValue.Fields {
@@ -55,7 +55,7 @@ private class StrictJson(private val text: String) {
         '"' -> JsonValue.Text(string())
         't' -> { word("true"); JsonValue.Bool(true) }
         'f' -> { word("false"); JsonValue.Bool(false) }
-        '-', in '0'..'9' -> number()
+        in '0'..'9' -> number()
         else -> fail("not a value the protocol has")
     }
 
@@ -100,15 +100,13 @@ private class StrictJson(private val text: String) {
 
     private fun number(): JsonValue.Number {
         val start = at
-        if (peek() == '-') at++
-        val digits = at
         while (peek() in '0'..'9') at++
-        val length = at - digits
-        if (length == 0 || (length > 1 && text[digits] == '0')) fail("not a number")
+        val length = at - start
+        if (length > 1 && text[start] == '0') fail("not a number")
         if (peek() == '.' || peek() == 'e' || peek() == 'E') fail("not an integer")
         // Sixteen digits always fit in a Long; more are over the limit anyway.
         val n = if (length > 16) null else text.substring(start, at).toLong()
-        if (n == null || n > MAX_INTEGER || n < -MAX_INTEGER) fail("a number of 2^53 or more")
+        if (n == null || n > MAX_INTEGER) fail("a number of 2^53 or more")
         return JsonValue.Number(n)
     }
 

@@ -17,9 +17,9 @@ class StrictJsonTest {
 
     @Test
     fun whatTheProtocolUsesIsRead() {
-        val v = parse(" {\"s\":\"x\",\"n\":-12,\"t\":true,\"f\":false,\"l\":[1,\"b\"],\"o\":{},\"e\":[]}\r\n\t").values
+        val v = parse(" {\"s\":\"x\",\"n\":12,\"t\":true,\"f\":false,\"l\":[1,\"b\"],\"o\":{},\"e\":[]}\r\n\t").values
         assertEquals(JsonValue.Text("x"), v["s"])
-        assertEquals(JsonValue.Number(-12), v["n"])
+        assertEquals(JsonValue.Number(12), v["n"])
         assertEquals(JsonValue.Bool(true), v["t"])
         assertEquals(JsonValue.Bool(false), v["f"])
         assertEquals(JsonValue.Items(listOf(JsonValue.Number(1), JsonValue.Text("b"))), v["l"])
@@ -41,11 +41,11 @@ class StrictJsonTest {
     @Test
     fun onlyIntegersBelow2To53() {
         assertEquals(JsonValue.Number(9007199254740991), one("9007199254740991"))
-        assertEquals(JsonValue.Number(0), one("-0"))
+        assertEquals(JsonValue.Number(0), one("0"))
         refused("not an integer", """{"a":1.0}""", """{"a":1e0}""", """{"a":1E2}""")
-        refused("2^53", """{"a":9007199254740992}""", """{"a":-9007199254740992}""", """{"a":99999999999999999999}""")
-        refused("not a number", """{"a":01}""", """{"a":-}""")
-        refused("not a value", """{"a":+1}""", """{"a":.5}""", """{"a":NaN}""")
+        refused("2^53", """{"a":9007199254740992}""", """{"a":99999999999999999999}""")
+        refused("not a number", """{"a":01}""", """{"a":00}""")
+        refused("not a value", """{"a":+1}""", """{"a":-1}""", """{"a":-0}""", """{"a":-}""", """{"a":.5}""", """{"a":NaN}""")
     }
 
     @Test

@@ -32,6 +32,7 @@ public class PublicKey private constructor(private val spki: ByteArray) {
 
     public companion object {
         /** Reads a key, or throws [MalformedMessage] when it is not a point on P-256 written in the one allowed way. */
+        @Throws(MalformedMessage::class)
         public fun parse(base64: String): PublicKey = of(decodeBase64(base64, "public key"))
 
         internal fun of(spki: ByteArray): PublicKey {

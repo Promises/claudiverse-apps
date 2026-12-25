@@ -11,7 +11,7 @@ public enum class Kind {
     /** One character that is not shown as it is: ‹U+202E›. */
     Escape,
 
-    /** Ours, not the string's: a quote around it, the arrow of a row that goes on, or the end of a script's line. */
+    /** Ours, not the string's: a quote around it, the mark of a row that goes on, or the end of a script's line. */
     Mark,
 }
 

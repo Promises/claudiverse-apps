@@ -20,20 +20,20 @@ class WrapTest {
 
     @Test
     fun aLongerOneKeepsAColumnForTheMark() {
-        assertEquals(listOf("1234567890→", "12"), rows("123456789012", 11))
+        assertEquals(listOf("1234567890»", "12"), rows("123456789012", 11))
         assertEquals(Run(WRAP_MARK, Kind.Mark), wrap(display("123456789012"), 11).first().last())
     }
 
     @Test
     fun spacesAreKeptWhereTheyAre() {
         // No breaking at words: that would hide how many spaces there are.
-        assertEquals(listOf("rm        →", "   -rf /"), rows("rm           -rf /", 11))
+        assertEquals(listOf("rm        »", "   -rf /"), rows("rm           -rf /", 11))
     }
 
     @Test
     fun anEscapeIsNeverSplitAndTheMarkFollowsAtOnce() {
-        assertEquals(listOf("abcde→", "‹U+202E›"), rows("abcde\u202E", 11))
-        assertEquals(listOf("‹U+10FFFF›→", "‹U+10FFFF›"), rows("\uDBFF\uDFFF\uDBFF\uDFFF", MIN_COLUMNS))
+        assertEquals(listOf("abcde»", "‹U+202E›"), rows("abcde\u202E", 11))
+        assertEquals(listOf("‹U+10FFFF›»", "‹U+10FFFF›"), rows("\uDBFF\uDFFF\uDBFF\uDFFF", MIN_COLUMNS))
     }
 
     /**
@@ -43,7 +43,7 @@ class WrapTest {
      */
     @Test
     fun twoStringsNeverGiveTheSameScreen() {
-        val alphabet = listOf("a", " ", "\u202E", "→")
+        val alphabet = listOf("a", " ", "\u202E", "»")
         var tails = listOf("")
         val all = ArrayList(tails)
         repeat(5) { tails = tails.flatMap { t -> alphabet.map { t + it } }; all += tails }
@@ -77,7 +77,7 @@ class WrapTest {
     @Test
     fun anEndMarkThatDoesNotFitWrapsLikeText() {
         assertEquals(listOf("1234567890¶"), rows(displayScript("1234567890\n").single(), 11))
-        assertEquals(listOf("1234567890→", "1¶"), rows(displayScript("12345678901\n").single(), 11))
+        assertEquals(listOf("1234567890»", "1¶"), rows(displayScript("12345678901\n").single(), 11))
         assertEquals(listOf("‹U+10FFFF›¶"), rows(displayScript("\uDBFF\uDFFF\n").single(), MIN_COLUMNS))
     }
 
