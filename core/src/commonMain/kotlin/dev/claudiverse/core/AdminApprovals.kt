@@ -47,6 +47,9 @@ data class RelayedRequest(
     }
 }
 
+/** Requests, newest first. [older]: what to give as `before` for the next page; null when there is none. Not told by how many came: one that cannot be read is left out. */
+data class RelayedRequests(val requests: List<RelayedRequest>, val older: Long?)
+
 /**
  * How long a request can still be answered, for a list: "about 4 min left".
  * By the server's word and this device's clock, so never more than a hint:
@@ -225,7 +228,7 @@ class AdminApprovals(private val api: Api, private val socket: PhoenixSocket, pr
         reading.withLock {
             val asked = synchronized(lock) { watch }
             try {
-                val list = api.adminRequests()
+                val list = api.adminRequests().requests
                 synchronized(lock) {
                     if (watch == asked) {
                         openState.value = list

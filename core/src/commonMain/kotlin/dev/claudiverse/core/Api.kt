@@ -356,9 +356,13 @@ class Api internal constructor(private val access: () -> ServerAccess, private v
 
     /** Requests for a command as root, newest first: those that wait, or with [all] also those that are over, from before the id [before]. App or super token. */
     @Throws(Exception::class)
-    suspend fun adminRequests(all: Boolean = false, before: Long? = null, limit: Int = 100): List<RelayedRequest> =
-        get("admin_requests", query = listOf("state" to if (all) "all" else "open", "before" to before?.toString(), "limit" to "$limit"))
-            .array("requests").objects().readable("admin requests", RelayedRequest::from)
+    suspend fun adminRequests(all: Boolean = false, before: Long? = null, limit: Int = 100): RelayedRequests {
+        val rows = get("admin_requests", query = listOf("state" to if (all) "all" else "open", "before" to before?.toString(), "limit" to "$limit"))
+            .array("requests").objects()
+        // By every row that came, also one that cannot be read; and only ever back, or paging could go round for ever.
+        val last = rows.mapNotNull { it.long("id") }.minOrNull()?.takeIf { rows.size >= limit && (before == null || it < before) }
+        return RelayedRequests(rows.readable("admin requests", RelayedRequest::from), last)
+    }
 
     /**
      * Pass a signed answer to the machine a request came from. Gives the

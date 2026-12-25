@@ -58,7 +58,7 @@ class AdminApprovalsTest {
     @Test
     fun anEnvelopeIsTheTextThatCame() = runTest {
         val (api, _) = approvals { json("""{"requests":[${request(7, quoted(envelope))}]}""") }
-        val r = api.adminRequests().single()
+        val r = api.adminRequests().requests.single()
         assertEquals(envelope, r.envelope)
         assertEquals(listOf<Any?>(7L, 3L, hash, "open", "2026-12-25T10:10:01Z", null), listOf(r.id, r.hostId, r.hash, r.state, r.expiresAt, r.changedAt))
         assertEquals("GET /api/admin_requests?state=open&limit=100", calls.single().first)
@@ -216,7 +216,32 @@ class AdminApprovalsTest {
             else json("""{"requests":[{"host_id":3},${request(7, quoted(envelope))}]}""")
         }
         assertEquals(listOf(2L), api.adminResults(0).results.map { it.id })
-        assertEquals(listOf(7L), api.adminRequests().map { it.id })
+        assertEquals(listOf(7L), api.adminRequests().requests.map { it.id })
+    }
+
+    /** Found while reviewing the Mac: a page with a bad row looked like the last one, and the history ended there. */
+    @Test
+    fun aRowThatCannotBeReadDoesNotEndTheHistory() = runTest {
+        val (api, _) = approvals { r ->
+            val before = r.url.parameters["before"]?.toLong() ?: 100
+            val rows = (9L downTo 1).filter { it < before }.take(3)
+            json("""{"requests":[${rows.joinToString(",") { if (it in 4..7) "{\"id\":$it}" else request(it, quoted(envelope)) }}]}""")
+        }
+        val seen = ArrayList<Long>()
+        var before: Long? = null
+        do {
+            val page = api.adminRequests(all = true, before = before, limit = 3)
+            seen += page.requests.map { it.id }
+            before = page.older
+        } while (before != null)
+        // The whole second page was unreadable.
+        assertEquals(listOf(9L, 8, 3, 2, 1), seen)
+        // The last page was full, so one more was asked for, and it was empty.
+        assertEquals(4, calls.size)
+        // A server that gives the same page again is not followed.
+        val (stuck, _) = approvals { json("""{"requests":[${request(5, quoted(envelope))}]}""") }
+        assertEquals(5L, stuck.adminRequests(limit = 1).older)
+        assertEquals(null, stuck.adminRequests(before = 5, limit = 1).older)
     }
 
     /** They hold commands and scripts: gone when nothing watches any more, also when a reply comes late. */

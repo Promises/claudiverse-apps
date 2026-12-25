@@ -38,9 +38,13 @@ public class Judgement internal constructor(public val standing: Standing, publi
  * An alarm belongs above the standing: "ran" with [Alarm.UnknownDevice] is
  * true, and must not read as usual. So that alarms stay rare, pairing asks for
  * the keys of the operator's other devices first: without them ([others]) every
- * command those approved in the last 30 days is one. And when a machine is
- * paired again with a new key, [trusted] still gives the old one for what was
- * signed before, but not for anything new.
+ * command those approved in the last 30 days is one.
+ *
+ * When a machine is paired again with a new key, [trusted] may still give the
+ * old one, to read what it signed. But when that was is only the signer's own
+ * word: whoever has the old key can date a request and its result as they like.
+ * So what [Request.hostKeyId] says was signed with a replaced key is shown as
+ * just that, never as waiting and never as simply done.
  *
  * [now] is Unix time in seconds by this device's clock, which decides only
  * what is shown and never what the machine takes.
