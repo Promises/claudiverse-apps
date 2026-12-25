@@ -358,7 +358,7 @@ class Api internal constructor(private val access: () -> ServerAccess, private v
     @Throws(Exception::class)
     suspend fun adminRequests(all: Boolean = false, before: Long? = null, limit: Int = 100): List<RelayedRequest> =
         get("admin_requests", query = listOf("state" to if (all) "all" else "open", "before" to before?.toString(), "limit" to "$limit"))
-            .array("requests").objects().mapNotNull { runCatching { RelayedRequest.from(it) }.getOrNull() }
+            .array("requests").objects().readable("admin requests", RelayedRequest::from)
 
     /**
      * Pass a signed answer to the machine a request came from. Gives the
@@ -374,7 +374,7 @@ class Api internal constructor(private val access: () -> ServerAccess, private v
     @Throws(Exception::class)
     suspend fun adminResults(after: Long, limit: Int = 200): RelayedResults {
         val o = get("admin_results", query = listOf("after" to "$after", "limit" to "$limit"))
-        return RelayedResults(o.array("results").objects().map(RelayedResult::from), o.long("next_after") ?: after, o.flag("more"))
+        return RelayedResults(o.array("results").objects().readable("admin results", RelayedResult::from), o.flag("more"))
     }
 
     /** Machines with an admin helper, and the device keys offered to them. App or super token. */

@@ -32,6 +32,8 @@ class AdminApprovalsTest {
     private val envelope = "{ \"v\":1,\"payload\":\"e\\u0079J2\",\n\"key_id\":\"0c40\",\"signature\":\"ME/+==\" }"
     private fun quoted(s: String) = JsonPrimitive(s).toString()
 
+    private val row = RelayedRequest(7, 3, hash, "open", null, null, null, envelope)
+
     private val calls = ArrayList<Pair<String, String>>()
 
     private fun approvals(answer: MockRequestHandleScope.(HttpRequestData) -> HttpResponseData): Pair<Api, AdminApprovals> {
@@ -74,7 +76,7 @@ class AdminApprovalsTest {
     @Test
     fun anAnswerIsSentAsText() = runTest {
         val (_, a) = approvals { json("""{"code":"accepted"}""") }
-        assertEquals(AnswerDelivery.Said("accepted"), a.deliver(3, hash, envelope))
+        assertEquals(AnswerDelivery.Said("accepted"), a.deliver(row, hash, envelope))
         val (call, body) = calls.single()
         assertEquals("POST /api/admin_hosts/3/requests/$hash/answer", call)
         assertEquals(JsonPrimitive(envelope), Json.parseToJsonElement(body).jsonObject["answer"])
@@ -92,7 +94,7 @@ class AdminApprovalsTest {
                 else -> json("""{"code":"not_pending"}""")
             }
         }
-        assertEquals(AnswerDelivery.Said("not_pending"), a.deliver(3, hash, envelope))
+        assertEquals(AnswerDelivery.Said("not_pending"), a.deliver(row, hash, envelope))
         assertEquals(4, calls.size)
         assertEquals(1, calls.toSet().size)
     }
@@ -100,7 +102,7 @@ class AdminApprovalsTest {
     @Test
     fun aSilentMachineIsNotAYes() = runTest {
         val (_, a) = approvals { json("""{"code":"unknown"}""") }
-        assertEquals(AnswerDelivery.NotConfirmed, a.deliver(3, hash, envelope))
+        assertEquals(AnswerDelivery.NotConfirmed, a.deliver(row, hash, envelope))
         assertEquals(4, calls.size)
     }
 
@@ -109,36 +111,107 @@ class AdminApprovalsTest {
         for (status in listOf(HttpStatusCode.NotFound, HttpStatusCode.PayloadTooLarge, HttpStatusCode.Forbidden)) {
             calls.clear()
             val (_, a) = approvals { json("""{"error":"no"}""", status) }
-            assertEquals(status.value, assertFailsWith<ApiException> { a.deliver(3, hash, envelope) }.httpStatus)
+            assertEquals(status.value, assertFailsWith<ApiException> { a.deliver(row, hash, envelope) }.httpStatus)
             assertEquals(1, calls.size)
         }
     }
 
+    /** The server lists what we checked under another name: it would send the answer to something else. */
     @Test
-    fun resultsAreReadToTheEnd() = runTest {
-        val (_, a) = approvals { r ->
-            when (r.url.parameters["after"]) {
-                "5" -> json("""{"results":[${result(6)},${result(9)}],"next_after":9,"more":true}""")
-                "9" -> json("""{"results":[${result(12)}],"next_after":12,"more":false}""")
-                else -> error("asked for ${r.url}")
-            }
-        }
-        val pages = ArrayList<Pair<List<Long>, Long>>()
-        assertEquals(12, a.newResults(5) { p -> pages += p.results.map { it.id } to p.nextAfter })
-        assertEquals(listOf(listOf(6L, 9L) to 9L, listOf(12L) to 12L), pages)
+    fun aRequestListedUnderAnotherHashIsNotAnswered() = runTest {
+        val (_, a) = approvals { json("""{"code":"accepted"}""") }
+        assertEquals(AnswerDelivery.WrongHash, a.deliver(row.copy(hash = "00".repeat(32)), hash, envelope))
+        assertEquals(0, calls.size)
     }
 
-    /** next_after is only the server's word: it must not skip results that were not sent, nor go round for ever. */
     @Test
-    fun aWrongNextAfterIsNotFollowed() = runTest {
-        val (_, far) = approvals { json("""{"results":[${result(6)}],"next_after":999999,"more":false}""") }
-        assertEquals(6, far.newResults(5) { assertEquals(6, it.nextAfter) })
-        calls.clear()
+    fun aServerThatIsBusyIsAskedAgain() = runTest {
+        for (status in listOf(HttpStatusCode.RequestTimeout, HttpStatusCode.TooManyRequests)) {
+            var n = 0
+            val (_, a) = approvals { if (++n == 1) json("{}", status) else json("""{"code":"accepted"}""") }
+            assertEquals(AnswerDelivery.Said("accepted"), a.deliver(row, hash, envelope))
+        }
+    }
+
+    /** A server that lists as the relay does: what comes after an id, oldest first, two at a time. */
+    private fun listing(ids: () -> List<Long>) = approvals { r ->
+        val after = r.url.parameters["after"]!!.toLong()
+        val rest = ids().sorted().filter { it > after }
+        json("""{"results":[${rest.take(2).joinToString(",") { result(it) }}],"next_after":${rest.take(2).lastOrNull() ?: after},"more":${rest.size > 2}}""")
+    }
+
+    private suspend fun AdminApprovals.read(fromStart: Boolean = false): List<Long> =
+        ArrayList<Long>().also { got -> readResults(fromStart) { page -> got += page.map { it.id } } }
+
+    @Test
+    fun resultsAreReadToTheEndAndThenOnlyNewOnes() = runTest {
+        val ids = mutableListOf(3L, 6, 9, 12, 13)
+        val (_, a) = listing { ids }
+        assertEquals(listOf(3L, 6, 9, 12, 13), a.read())
+        assertEquals(emptyList(), a.read())
+        ids += 14
+        assertEquals(listOf(14L), a.read())
+        assertEquals(6, a.read(fromStart = true).size)
+    }
+
+    /** Found in review: with the position kept for good, either of these hid every later result. */
+    @Test
+    fun aWrongIdOrARestoredDatabaseHidesNothingForGood() = runTest {
+        val ids = mutableListOf(1L, 2, Long.MAX_VALUE - 1)
+        val (_, a) = listing { ids }
+        a.read()
+        ids -= Long.MAX_VALUE - 1
+        ids += listOf(3L, 4L)
+        assertEquals(listOf(1L, 2, 3, 4), a.read(fromStart = true))
+        ids.clear()
+        ids += listOf(1L, 2)
+        assertEquals(listOf(1L, 2), a.read(fromStart = true))
+        ids += 3
+        assertEquals(listOf(3L), a.read())
+    }
+
+    /** What could not be stored comes again. */
+    @Test
+    fun aPageThatWasNotStoredIsNotPassedOver() = runTest {
+        val (_, a) = listing { listOf(1L, 2, 3) }
+        assertFailsWith<IllegalStateException> { a.readResults { page -> check(3L !in page.map { it.id }) } }
+        assertEquals(listOf(3L), a.read())
+    }
+
+    @Test
+    fun aServerThatNeverEndsIsLeft() = runTest {
         val (_, round) = approvals { json("""{"results":[],"next_after":5,"more":true}""") }
-        assertEquals(5, round.newResults(5) { error("nothing to store") })
-        val (_, back) = approvals { json("""{"results":[${result(2)}],"next_after":2,"more":true}""") }
-        assertEquals(5, back.newResults(5) { })
-        assertEquals(2, calls.size)
+        assertEquals(emptyList(), round.read())
+        val (_, back) = approvals { json("""{"results":[${result(2)}],"next_after":1,"more":true}""") }
+        assertEquals(listOf(2L), back.read())
+    }
+
+    @Test
+    fun aRowThatCannotBeReadTakesNoOthersWithIt() = runTest {
+        val (api, _) = approvals { r ->
+            if ("results" in r.url.encodedPath) json("""{"results":[{"id":1},${result(2)}],"more":false}""")
+            else json("""{"requests":[{"host_id":3},${request(7, quoted(envelope))}]}""")
+        }
+        assertEquals(listOf(2L), api.adminResults(0).results.map { it.id })
+        assertEquals(listOf(7L), api.adminRequests().map { it.id })
+    }
+
+    /** They hold commands and scripts: gone when nothing watches any more, also when a reply comes late. */
+    @Test
+    fun nothingIsLeftAfterStop() = runTest {
+        lateinit var a: AdminApprovals
+        var stopMeanwhile = false
+        a = approvals {
+            if (stopMeanwhile) a.stop()
+            json("""{"requests":[${request(1, quoted(envelope))}]}""")
+        }.second
+        a.refresh()
+        assertEquals(1, a.open.value.size)
+        a.stop()
+        assertEquals(0, a.open.value.size)
+        stopMeanwhile = true
+        a.refresh()
+        assertEquals(0, a.open.value.size)
     }
 
     @Test

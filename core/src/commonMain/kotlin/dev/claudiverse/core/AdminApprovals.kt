@@ -52,7 +52,7 @@ data class RelayedRequest(
  * for one request: whoever has the machine's host token can send false ones.
  */
 data class RelayedResult(
-    /** For [Api.adminResults]' `after` only. */
+    /** For [Api.adminResults]' `after` only, and no lasting name: the server's database can go back to a backup. */
     val id: Long,
     val hostId: Long,
     val requestHash: String,
@@ -67,8 +67,8 @@ data class RelayedResult(
     }
 }
 
-/** Results after some id, oldest first. */
-data class RelayedResults(val results: List<RelayedResult>, val nextAfter: Long, val more: Boolean)
+/** Results after some id, oldest first; [more] wait after these. */
+data class RelayedResults(val results: List<RelayedResult>, val more: Boolean)
 
 /** A machine with an admin helper. Its name and key are hints for pairing: a paired machine is its pinned key. */
 data class AdminHost(
@@ -106,6 +106,16 @@ sealed interface AnswerDelivery {
 
     /** Nobody confirmed it: it may have arrived or not. Sending the very same answer again is safe. */
     data object NotConfirmed : AnswerDelivery
+
+    /** The server lists the request under another hash than its own: nothing was sent. The operator should be told. */
+    data object WrongHash : AnswerDelivery
+}
+
+/** The rows that can be read; the others are left out, but not in silence. */
+internal fun <T> List<JsonObject>.readable(what: String, read: (JsonObject) -> T): List<T> {
+    val rows = mapNotNull { runCatching { read(it) }.getOrNull() }
+    if (rows.size < size) CoreLog.info("${size - rows.size} of $size $what cannot be read")
+    return rows
 }
 
 private const val APPROVALS_TITLE = "admin-approvals"
@@ -142,13 +152,18 @@ class AdminApprovals(private val api: Api, private val socket: PhoenixSocket, pr
     val supported: StateFlow<Boolean> = supportedState.asStateFlow()
 
     private val changesState = MutableStateFlow(0L)
-    /** Goes up whenever something may have changed: read the results again ([newResults]). */
+    /** Goes up whenever something may have changed: read the results again ([readResults]). */
     val changes: StateFlow<Long> = changesState.asStateFlow()
 
     private val lock = SynchronizedObject()
     private val reading = Mutex()
     private var jobs: List<Job> = emptyList()
     private var channel: PhoenixSocket.Channel? = null
+    /** Goes up on every [stop]: a reply to something asked before it is not shown any more. */
+    private var watch = 0
+
+    private val readingResults = Mutex()
+    private var resultsReadTo = 0L
 
     fun start() = synchronized(lock) {
         if (jobs.isNotEmpty()) return@synchronized
@@ -166,7 +181,10 @@ class AdminApprovals(private val api: Api, private val socket: PhoenixSocket, pr
         ch.join()
     }
 
+    /** Also forgets the requests: they hold commands and scripts, and whoever signs in next may be somebody else. */
     fun stop() = synchronized(lock) {
+        watch++
+        openState.value = emptyList()
         jobs.forEach { it.cancel() }
         jobs = emptyList()
         channel?.leave()
@@ -182,8 +200,10 @@ class AdminApprovals(private val api: Api, private val socket: PhoenixSocket, pr
         changesState.update { it + 1 }
         // One at a time, so that an older reply never replaces a newer one.
         reading.withLock {
+            val asked = synchronized(lock) { watch }
             try {
-                openState.value = api.adminRequests()
+                val list = api.adminRequests()
+                synchronized(lock) { if (watch == asked) openState.value = list }
                 supportedState.value = true
             } catch (e: CancellationException) {
                 throw e
@@ -198,38 +218,48 @@ class AdminApprovals(private val api: Api, private val socket: PhoenixSocket, pr
     }
 
     /**
-     * Reads every result after [after], page by page, and returns the id to go
-     * on from next time. [store] has a page before the next one is asked for:
-     * keep the results and the page's `nextAfter` together, durably.
+     * Gives [store] every result that was not read yet, page by page. What was
+     * read is remembered only while the app runs: the ids are the server's, and
+     * one that is wrong, or a database that went back to a backup, would
+     * otherwise hide every later result for good. So the first call reads all
+     * the server has, which is 30 days.
+     *
+     * [fromStart]: read all of them again. Do so when an approved request still
+     * has no valid result after its time.
+     *
+     * [store] therefore gets rows it has already: it drops one only when the
+     * envelope is exactly the same. If it throws, the page comes again.
      */
     @Throws(Exception::class)
-    suspend fun newResults(after: Long, store: suspend (RelayedResults) -> Unit): Long {
-        var at = after
-        while (true) {
-            val page = api.adminResults(at)
-            // Not past what was sent, and never back: a wrong number would skip results or go round for ever.
-            val next = maxOf(at, page.results.maxOfOrNull { it.id } ?: at)
-            if (page.results.isNotEmpty()) store(page.copy(nextAfter = next))
-            if (!page.more || next == at) return next
-            at = next
-        }
+    suspend fun readResults(fromStart: Boolean = false, store: suspend (List<RelayedResult>) -> Unit) = readingResults.withLock {
+        if (fromStart) resultsReadTo = 0
+        do {
+            val page = api.adminResults(resultsReadTo)
+            // Only ever forward, or it could go round for ever.
+            val last = page.results.maxOfOrNull { it.id }?.takeIf { it > resultsReadTo } ?: break
+            store(page.results)
+            resultsReadTo = last
+        } while (page.more)
     }
 
     /**
      * Sends a signed answer, and the very same one again while nobody confirms
      * it: the helper takes a repeat as the same decision and runs nothing
-     * twice. [hash] is the one computed from the request that was shown.
+     * twice. [hash] is the one computed from the request that was shown, never
+     * the row's own: when they differ, nothing is sent.
      */
     @Throws(Exception::class)
-    suspend fun deliver(hostId: Long, hash: String, answer: String): AnswerDelivery {
+    suspend fun deliver(request: RelayedRequest, hash: String, answer: String): AnswerDelivery {
+        if (request.hash != hash) return AnswerDelivery.WrongHash
         for (wait in RESEND_AFTER_MS + null) {
             val code = try {
-                api.sendAdminAnswer(hostId, hash, answer)
+                api.sendAdminAnswer(request.hostId, hash, answer)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // 4xx: the server will not take it, and says why. Anything else may have reached the machine.
-                if ((e as? ApiException)?.httpStatus in 400..499) throw e
+                // The server will not take it, and says why. Anything else may have reached the machine, or may next time.
+                val status = (e as? ApiException)?.httpStatus
+                if (status in 400..499 && status != 408 && status != 429) throw e
                 CoreLog.info("answer not confirmed: ${e.message}")
                 UNKNOWN
             }
