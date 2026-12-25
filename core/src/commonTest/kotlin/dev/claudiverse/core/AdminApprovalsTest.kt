@@ -314,17 +314,22 @@ class AdminApprovalsTest {
         assertEquals("POST /api/admin_hosts/3/block" to """{"minutes":60}""", calls.last())
     }
 
-    /** The page hangs on something that looks like a seat; a real seat cannot hide by taking its title. */
+    /** Known by the kind alone, which only the server sets: a perfect imitation is still a seat. */
     @Test
-    fun thePageIsNoSeat() = runTest {
-        fun seat(id: Int, title: String, type: String) = """{"id":$id,"title":"$title","status":"active","type":"$type"}"""
-        val (api, _) = approvals {
-            json("""{"sessions":[${seat(1, "admin-approvals", "spawned")},${seat(2, "admin-approvals", "sidecar")},${seat(3, "lorem-worker", "spawned")}]}""")
-        }
-        assertEquals(listOf(2L, 3L), api.seats().map { it.id })
-        fun page(title: String) = HumanRequest(1, 1, title, "A machine asks for an approval", null, null, null)
-        assertTrue(page("admin-approvals").isAdminApprovals)
-        assertFalse(page("lorem-worker").isAdminApprovals)
+    fun thePageIsKnownByItsKindAlone() = runTest {
+        fun kind(k: String?) = if (k == null) "" else ",\"kind\":$k"
+        fun seat(id: Int, title: String, k: String?) = """{"id":$id,"title":"$title","status":"running","type":"spawned"${kind(k)}}"""
+        val seats = listOf(
+            seat(1, "admin-approvals", "\"admin_approvals\""), seat(2, "admin-approvals", "\"seat\""), seat(3, "admin-approvals", null),
+            seat(4, "renamed", "\"admin_approvals\""), seat(5, "lorem-worker", "\"something_new\""), seat(6, "lorem-worker", "null"),
+        )
+        val (api, _) = approvals { json("""{"sessions":[${seats.joinToString(",")}]}""") }
+        assertEquals(listOf(2L, 3, 5, 6), api.seats().map { it.id })
+        fun page(k: String?) = HumanRequest.from(
+            Json.parseToJsonElement("""{"id":1,"session_id":1,"seat_title":"admin-approvals","summary":"A machine asks for an approval","detail":null${kind(k)}}""").jsonObject,
+        ).isAdminApprovals
+        assertTrue(page("\"admin_approvals\""))
+        for (k in listOf(null, "null", "\"seat\"", "\"security_watch\"", "\"Admin_Approvals\"", "\"something_new\"")) assertFalse(page(k), "$k")
     }
 
     @Test

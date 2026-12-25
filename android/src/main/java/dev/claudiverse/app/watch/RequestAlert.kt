@@ -7,9 +7,8 @@ import dev.claudiverse.core.isAdminApprovals
 data class RequestAlert(val title: String, val text: String, val full: String)
 
 /**
- * A seat's request in its own words. The page for approvals in ours only: it
- * is known by its title, which a seat can take, and whatever that seat wrote
- * would stand on the lock screen under "Approval needed".
+ * A seat's request in its own words; the server's page for approvals in ours
+ * only, whatever came with it: this stands on the lock screen.
  */
 fun requestAlert(r: HumanRequest): RequestAlert =
     if (r.isAdminApprovals) RequestAlert("Approval needed", APPROVAL_TEXT, APPROVAL_TEXT)

@@ -135,21 +135,14 @@ internal fun <T> List<JsonObject>.readable(what: String, read: (JsonObject) -> T
     return rows
 }
 
-private const val APPROVALS_TITLE = "admin-approvals"
+/** Set by the server alone. Never go by a title or a text: a seat writes those itself. */
+private const val APPROVALS_KIND = "admin_approvals"
 
-/**
- * Not a seat: what the server hangs its page for approvals on. Left out of
- * [Api.seats]. A real seat can take the title but not the type, so none can
- * hide itself this way.
- */
-val Seat.isAdminApprovals: Boolean get() = title == APPROVALS_TITLE && type == "spawned"
+/** Not a seat: what the server hangs its page for approvals on. Left out of [Api.seats]. */
+val Seat.isAdminApprovals: Boolean get() = kind == APPROVALS_KIND
 
-/**
- * A page that says a machine asks for an approval: opening it leads to the
- * approvals and not to a seat. It names only a title, so a seat of that name
- * can cause one too; what waits is only what the list of requests has.
- */
-val HumanRequest.isAdminApprovals: Boolean get() = seatTitle == APPROVALS_TITLE
+/** The server's page that a machine asks for an approval: opening it leads to the approvals and not to a seat. */
+val HumanRequest.isAdminApprovals: Boolean get() = kind == APPROVALS_KIND
 
 /** Only a JSON string is an envelope's text; an object would have to be written out again, and would not be what was signed. */
 private fun JsonObject.envelope(): String = (this["envelope"] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()

@@ -70,6 +70,8 @@ data class Seat(
     val pausedReason: String? = null,
     val pausedSince: String? = null,
     val pausedFleet: String? = null,
+    /** Whose row it is, by the server's word that no client can set: "seat", or one of its own ([isAdminApprovals]). Null from an older server. */
+    val kind: String? = null,
 ) {
     /**
      * Its name in lists: the title for a profile's seat (the name the operator
@@ -123,6 +125,7 @@ data class Seat(
             pausedReason = o.str("paused_reason"),
             pausedSince = o.str("paused_since"),
             pausedFleet = o.str("paused_fleet"),
+            kind = o.str("kind"),
         )
     }
 }
@@ -153,6 +156,8 @@ data class HumanRequest(
     val detail: String?,
     val insertedAt: String?,
     val updatedAt: String?,
+    /** Who asks, and the only field here that a seat has no say in: "seat", or one of the server's own ([isAdminApprovals]). Null from an older server. */
+    val kind: String? = null,
 ) {
     companion object {
         fun from(o: JsonObject) = HumanRequest(
@@ -163,6 +168,7 @@ data class HumanRequest(
             detail = o.str("detail"),
             insertedAt = o.str("inserted_at"),
             updatedAt = o.str("updated_at"),
+            kind = o.str("kind"),
         )
     }
 }
