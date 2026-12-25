@@ -50,6 +50,13 @@ struct ApprovalPairings: Codable, Equatable {
         var accepted: Bool { code == "accepted" }
     }
 
+    /**
+     * The file's format. Any field added later must be optional, or raise this
+     * and be filled in by [ApprovalStore.load]: a missing one makes the file
+     * unreadable, defaults or not.
+     */
+    static let format = 1
+    var version = Self.format
     var machines: [Machine] = []
     var devices: [Device] = []
     /// By request hash.
@@ -124,11 +131,13 @@ struct ApprovalStore {
 
     enum Failure: LocalizedError {
         case unreadable
+        case newer
         case keyUnusable
 
         var errorDescription: String? {
             switch self {
             case .unreadable: "The file with this Mac's pairings cannot be read. It was left as it is."
+            case .newer: "The file with this Mac's pairings is from a newer version of the app. It was left as it is."
             case .keyUnusable: "This Mac's refuse key cannot be used any more. Remove it, and enroll a new one."
             }
         }
@@ -137,7 +146,10 @@ struct ApprovalStore {
     /// Nothing yet is an empty one. A file that cannot be read is an error: starting over would drop every pairing in silence.
     func load() throws -> ApprovalPairings {
         guard FileManager.default.fileExists(atPath: file.path) else { return ApprovalPairings() }
-        do { return try JSONDecoder().decode(ApprovalPairings.self, from: Data(contentsOf: file)) } catch { throw Failure.unreadable }
+        guard let pairings = try? JSONDecoder().decode(ApprovalPairings.self, from: Data(contentsOf: file)) else { throw Failure.unreadable }
+        // Written by a later app: saving it from here would drop what this one does not know.
+        guard pairings.version <= ApprovalPairings.format else { throw Failure.newer }
+        return pairings
     }
 
     func save(_ pairings: ApprovalPairings) throws {

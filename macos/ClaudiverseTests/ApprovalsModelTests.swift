@@ -267,6 +267,24 @@ final class ApprovalsModelTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "{ lorem")
     }
 
+    /// The file as the first release writes it. When this fails, every paired Mac would lose its pairings: keep reading it.
+    func testTheFirstFormatStaysReadable() throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent("approvals.json")
+        let first = #"{"version":1,"machines":[{"name":"Lorem box","key":"k","oldKeys":[{"key":"o","until":5}],"hostId":3}],"devices":[{"name":"phone","key":"p","canApprove":true}],"refusals":{"ab":{"answer":"a","keyId":"i","hostKeyId":"h","at":7,"code":"accepted"}},"ownKeyIds":["i"]}"#
+        try Data(first.utf8).write(to: file)
+        let p = try ApprovalStore(folder: folder).load()
+        XCTAssertEqual(p, ApprovalPairings(machines: [.init(name: "Lorem box", key: "k", oldKeys: [.init(key: "o", until: 5)], hostId: 3)], devices: [.init(name: "phone", key: "p", canApprove: true)],
+                                           refusals: ["ab": .init(answer: "a", keyId: "i", hostKeyId: "h", at: 7, code: "accepted")], ownKeyIds: ["i"]))
+        // A later app's file is neither used nor written over.
+        let later = first.replacingOccurrences(of: #""version":1"#, with: #""version":2,"lorem":1"#)
+        try Data(later.utf8).write(to: file)
+        let m = try model(paired: false, key: false)
+        XCTAssertNotNil(m.problem)
+        XCTAssertThrowsError(try m.change { $0.devices = [] })
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), later)
+    }
+
     func testFilesAreForTheOperatorOnly() throws {
         _ = try model()
         for name in ["approvals.json", "refuse.key"] {
