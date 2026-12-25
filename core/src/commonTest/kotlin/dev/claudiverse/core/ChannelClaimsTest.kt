@@ -3,8 +3,9 @@ package dev.claudiverse.core
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -57,21 +58,20 @@ class ChannelClaimsTest {
      * window do: a claim held must always be on a wanted, registered channel.
      * The last leave's count and teardown were two steps, and a claim taken
      * between them got a channel being torn down; its seat showed nothing.
+     * It depends on luck: with that bug put back it failed in 5 runs of 8.
+     * More workers or rounds hardly helped; a failure is always real.
      */
     @Test
     fun aClaimTakenWhileTheLastLeaveRunsKeepsAWantedChannel() = kotlinx.coroutines.runBlocking {
-        val broken = java.util.concurrent.atomic.AtomicInteger()
-        val workers = (1..2).map {
-            launch(Dispatchers.Default) {
-                repeat(200_000) {
+        val broken = (1..2).map {
+            async(Dispatchers.Default) {
+                (1..200_000).count {
                     val c = socket.channel("session:3")
                     c.join()
-                    if (!c.wanted) broken.incrementAndGet()
-                    c.leave()
+                    (!c.wanted).also { c.leave() }
                 }
             }
-        }
-        workers.forEach { it.join() }
-        assertEquals(0, broken.get(), "claims that held an unwanted channel")
+        }.awaitAll().sum()
+        assertEquals(0, broken, "claims that held an unwanted channel")
     }
 }

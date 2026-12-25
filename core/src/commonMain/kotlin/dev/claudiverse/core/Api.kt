@@ -133,7 +133,7 @@ class Api internal constructor(private val access: () -> ServerAccess, private v
     @Throws(Exception::class)
     suspend fun seats(includeStopped: Boolean = false): List<Seat> =
         get("sessions", query = listOf("status" to if (includeStopped) "all" else null, "limit" to if (includeStopped) "100" else null))
-            .array("sessions").objects().map(Seat::from)
+            .array("sessions").objects().map(Seat::from).filterNot { it.isAdminApprovals }
 
     @Throws(Exception::class)
     suspend fun seat(id: Long): SeatDetail {
@@ -351,6 +351,49 @@ class Api internal constructor(private val access: () -> ServerAccess, private v
             if (reply.code !in 200..299) throw failure(reply, parse(reply.body) as? JsonObject)
         }
     }
+
+    // --- admin approvals: relayed only, see AdminApprovals.kt ---
+
+    /** Requests for a command as root, newest first: those that wait, or with [all] also those that are over, from before the id [before]. App or super token. */
+    @Throws(Exception::class)
+    suspend fun adminRequests(all: Boolean = false, before: Long? = null, limit: Int = 100): List<RelayedRequest> =
+        get("admin_requests", query = listOf("state" to if (all) "all" else "open", "before" to before?.toString(), "limit" to "$limit"))
+            .array("requests").objects().mapNotNull { runCatching { RelayedRequest.from(it) }.getOrNull() }
+
+    /**
+     * Pass a signed answer to the machine a request came from. Gives the
+     * helper's code, or "unknown" when nobody confirmed it. 404: that machine
+     * has no such request; 413: too large. [AdminApprovals.deliver] sends it
+     * again when needed. App or super token.
+     */
+    @Throws(Exception::class)
+    suspend fun sendAdminAnswer(hostId: Long, hash: String, answer: String): String =
+        post(listOf("admin_hosts", "$hostId", "requests", hash, "answer"), buildJsonObject { put("answer", answer) }).requireStr("code")
+
+    /** Signed results after the id [after], oldest first. App or super token. */
+    @Throws(Exception::class)
+    suspend fun adminResults(after: Long, limit: Int = 200): RelayedResults {
+        val o = get("admin_results", query = listOf("after" to "$after", "limit" to "$limit"))
+        return RelayedResults(o.array("results").objects().map(RelayedResult::from), o.long("next_after") ?: after, o.flag("more"))
+    }
+
+    /** Machines with an admin helper, and the device keys offered to them. App or super token. */
+    @Throws(Exception::class)
+    suspend fun adminHosts(): AdminHosts {
+        val o = get("admin_hosts")
+        return AdminHosts(o.array("hosts").objects().map(AdminHost::from), o.array("devices").objects().map(OfferedDeviceKey::from))
+    }
+
+    /** Offer this device's public key to the machines, to be compared when pairing. It enrolls nothing. [name]: 1 to 40 of A-Z a-z 0-9 . _ - */
+    @Throws(Exception::class)
+    suspend fun offerDeviceKey(publicKey: String, name: String): List<OfferedDeviceKey> =
+        post(listOf("admin_hosts"), buildJsonObject { put("device_public_key", publicKey); put("name", name) })
+            .array("devices").objects().map(OfferedDeviceKey::from)
+
+    /** Do not list or page this machine's requests for [minutes], 0 to 1440; 0 lifts it. Gives the end, or null. App or super token. */
+    @Throws(Exception::class)
+    suspend fun blockAdminHost(hostId: Long, minutes: Int): String? =
+        post(listOf("admin_hosts", "$hostId", "block"), buildJsonObject { put("minutes", minutes) }).str("blocked_until")
 
     // --- machines ---
 
