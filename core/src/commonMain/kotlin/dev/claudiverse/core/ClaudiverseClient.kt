@@ -20,6 +20,8 @@ class ClaudiverseClient(access: () -> ServerAccess, outboxStore: OutboxStore) {
     val outbox = Outbox(outboxStore, api, scope)
     val humanRequests = HumanRequests(api, socket, scope)
     val trello = TrelloRequests(api, socket, scope)
+    /** Machines asking to run a command as root, as the server relays them. */
+    val approvals = AdminApprovals(api, socket, scope)
     val reboots = Reboots(socket, scope)
     val spawns = SpawnTracker(api, socket, scope)
     val fleets = Fleets(api, socket, scope)
@@ -40,6 +42,7 @@ class ClaudiverseClient(access: () -> ServerAccess, outboxStore: OutboxStore) {
     fun close() {
         humanRequests.stop()
         trello.stop()
+        approvals.stop()
         reboots.stop()
         fleets.stop()
         profiles.stop()

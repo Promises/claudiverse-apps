@@ -76,6 +76,14 @@ final class AppModel {
     /// Bumped on each "host_reboot" event: the machine list reads itself again, so it always shows the newest.
     private(set) var rebootEvents = 0
 
+    /// The server's page that a machine asks for an admin approval, while something waits. Not a seat: it opens the approvals.
+    private(set) var approvalsPage: HumanRequest?
+    /// Requests for a command as root that wait, as the server lists them: unchecked.
+    private(set) var approvalsOpen: [RelayedRequest] = []
+    /// Whether an empty list means that nothing waits: only once it has been read.
+    private(set) var approvalsRead = ApprovalsRead.notYet
+    var openApprovalsWindow: (() -> Void)?
+
     /// Seats' requests for Trello write access waiting for the operator, newest first.
     private(set) var trelloOpen: [TrelloWriteRequest] = []
     private(set) var spawnNotice: SpawnNotice?
@@ -227,6 +235,7 @@ final class AppModel {
             self?.openMainWindow?()
             NSApp.activate()
         }
+        notifier.onOpenApprovals = { [weak self] in self?.showApprovals() }
         #if CLAUDIVERSE_HARNESS
         Harness.start(self)
         #endif
@@ -282,6 +291,7 @@ final class AppModel {
         running = []
         client.humanRequests.stop()
         client.trello.stop()
+        client.approvals.stop()
         client.fleets.stop()
         client.profiles.stop()
         client.poolEvents.stop()
@@ -293,6 +303,9 @@ final class AppModel {
         access.set(baseUrl: serverURL, token: "")
         seats = []
         needsYou = [:]
+        approvalsPage = nil
+        approvalsOpen = []
+        approvalsRead = .notYet
         trelloOpen = []
         selectedSeat = nil
         email = nil
@@ -347,6 +360,7 @@ final class AppModel {
         client.socket.reconnectNow()
         client.humanRequests.start()
         client.trello.start()
+        client.approvals.start()
         client.fleets.start()
         client.profiles.start()
         client.poolEvents.start()
@@ -366,10 +380,18 @@ final class AppModel {
                 // The list, not the map: a Kotlin map keyed by Long crashed here on a failed key cast.
                 for await list in client.humanRequests.requests {
                     guard let self else { return }
-                    let byId = Dictionary(list.map { ($0.sessionId, $0) }, uniquingKeysWith: { first, _ in first })
+                    let (byId, page) = Self.split(list)
                     self.notifier.update(byId)
+                    self.notifier.updateApprovals(page)
                     self.needsYou = byId
+                    self.approvalsPage = page
                 }
+            },
+            Task { [weak self, client] in
+                for await open in client.approvals.open { self?.approvalsOpen = open }
+            },
+            Task { [weak self, client] in
+                for await read in client.approvals.read { self?.approvalsRead = read }
             },
             Task { [weak self, client] in
                 for await _ in client.reboots.reboots { self?.rebootEvents += 1 }
@@ -425,6 +447,18 @@ final class AppModel {
             if Task.isCancelled || error is CancellationError { return }
             seatsError = error.message
         }
+    }
+
+    /// Seats asking for the operator, by seat, and apart from them the page that a machine waits for an approval.
+    nonisolated static func split(_ requests: [HumanRequest]) -> (seats: [Int64: HumanRequest], approvals: HumanRequest?) {
+        let seats = requests.filter { !$0.isAdminApprovals }
+        return (Dictionary(seats.map { ($0.sessionId, $0) }, uniquingKeysWith: { first, _ in first }), requests.first { $0.isAdminApprovals })
+    }
+
+    /// Show the admin approvals, in their own window.
+    func showApprovals() {
+        openApprovalsWindow?()
+        NSApp.activate()
     }
 
     /// Show a seat: bring the window forward and select it.

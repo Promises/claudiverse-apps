@@ -26,6 +26,8 @@ kotlin {
             baseName = "ClaudiverseCore"
             isStatic = true
             binaryOption("bundleId", "dev.claudiverse.core")
+            // Admin approvals: the Mac app reads and checks the signed messages itself.
+            export(project(":approval"))
             xcframework.add(this)
         }
     }
@@ -52,6 +54,8 @@ kotlin {
         }
         macosMain.dependencies {
             implementation(libs.ktor.client.darwin)
+            // Here only: core itself carries the messages without reading them, and Android takes the module directly.
+            api(project(":approval"))
         }
     }
 }

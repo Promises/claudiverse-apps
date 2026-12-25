@@ -47,11 +47,22 @@ struct ClaudiverseApp: App {
         }
         .defaultSize(width: 1280, height: 900)
 
+        // Machines asking to run a command as root: apart from the seats, since it is not one that asks.
+        Window("Admin Approvals", id: "approvals") {
+            ApprovalsView()
+                .environment(model)
+                .themed()
+                .frame(minWidth: 560, minHeight: 420)
+        }
+        .defaultSize(width: 820, height: 760)
+        // Opened from its notification, the menu bar or the main window, never by itself at launch.
+        .defaultLaunchBehavior(.suppressed)
+
         // Keeps the app, and its watch on seats asking for the operator, running with the window closed.
         MenuBarExtra {
             MenuBarView().environment(model).themed()
         } label: {
-            Image(systemName: model.needsYou.isEmpty ? "sparkles" : "exclamationmark.bubble.fill")
+            Image(systemName: model.needsYou.isEmpty && model.approvalsPage == nil ? "sparkles" : "exclamationmark.bubble.fill")
         }
         .menuBarExtraStyle(.window)
 
@@ -76,6 +87,7 @@ struct RootView: View {
         .onAppear {
             model.openMainWindow = { openWindow(id: "main") }
             model.openSeatWindow = { openWindow(id: "seat", value: $0) }
+            model.openApprovalsWindow = { openWindow(id: "approvals") }
         }
     }
 }

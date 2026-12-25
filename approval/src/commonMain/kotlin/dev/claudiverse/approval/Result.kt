@@ -1,6 +1,12 @@
+@file:OptIn(ExperimentalObjCName::class)
+
 package dev.claudiverse.approval
 
+import kotlin.experimental.ExperimentalObjCName
+import kotlin.native.ObjCName
+
 /** How a request ended, and whose decision each state comes from. */
+@ObjCName(swiftName = "AdminState")
 public enum class State(internal val text: String, internal val decision: Decision?) {
     /** It was started and is over. Whether it did what it should is in the exit code. */
     Ran("ran", Decision.Approve),
@@ -23,6 +29,7 @@ public enum class State(internal val text: String, internal val decision: Decisi
  * What became of a request, signed by the machine. Made by [openResult] only.
  * None may ever come: that means "not known", never "did not run".
  */
+@ObjCName(swiftName = "AdminResult")
 public class Result internal constructor(
     /** Of the signed bytes. A machine makes one result for a request, so two that differ here are two results. */
     internal val payloadHash: String,

@@ -1,6 +1,12 @@
+@file:OptIn(ExperimentalObjCName::class)
+
 package dev.claudiverse.approval
 
+import kotlin.experimental.ExperimentalObjCName
+import kotlin.native.ObjCName
+
 /** What a piece of shown text is, so that a screen can give each its own colour. */
+@ObjCName(swiftName = "ShownKind")
 public enum class Kind {
     /** Printable ASCII, standing for itself. */
     Plain,
@@ -16,6 +22,7 @@ public enum class Kind {
 }
 
 /** A piece of shown text of one [kind]. An escape or a mark is always a run of its own. */
+@ObjCName(swiftName = "ShownRun")
 public data class Run(val text: String, val kind: Kind)
 
 /** Around an argument. Both are escaped inside one, so its end cannot be imitated. */
