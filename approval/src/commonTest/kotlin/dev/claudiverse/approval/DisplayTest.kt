@@ -2,6 +2,7 @@ package dev.claudiverse.approval
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class DisplayTest {
@@ -53,7 +54,7 @@ class DisplayTest {
     /** The marks around arguments and escapes, and at the end of a row, cannot come from inside. */
     @Test
     fun ourOwnMarksAreEscapedInsideAString() =
-        listOf(OPEN_QUOTE, CLOSE_QUOTE, "\u2039", "\u203A", WRAP_MARK).forEach { assertEquals(Kind.Escape, display(it).single().kind, it) }
+        listOf(OPEN_QUOTE, CLOSE_QUOTE, "\u2039", "\u203A", WRAP_MARK, LINE_END).forEach { assertEquals(Kind.Escape, display(it).single().kind, it) }
 
     @Test
     fun eachKindIsARunOfItsOwnAndEveryEscapeToo() {
@@ -64,10 +65,32 @@ class DisplayTest {
         assertEquals(listOf(Run(OPEN_QUOTE, Kind.Mark), Run(CLOSE_QUOTE, Kind.Mark)), displayQuoted(""))
     }
 
+    private fun script(s: String) = displayScript(s).map { l -> l.joinToString("") { it.text } }
+
     @Test
-    fun aScriptIsSplitAtLineFeedsOnly() {
-        val lines = displayScript("#!/bin/sh\r\n\techo hei\u2028x\n").map { l -> l.joinToString("") { it.text } }
-        assertEquals(listOf("#!/bin/sh‹U+000D›", "‹U+0009›echo hei‹U+2028›x", ""), lines)
+    fun aScriptIsSplitAtLineFeedsOnly() =
+        assertEquals(listOf("#!/bin/sh‹U+000D›¶", "‹U+0009›echo hei‹U+2028›x¶"), script("#!/bin/sh\r\n\techo hei\u2028x\n"))
+
+    @Test
+    fun everyLineFeedIsSeen() {
+        assertEquals(listOf("a¶"), script("a\n"))
+        assertEquals(listOf("a¶", "¶"), script("a\n\n"))
+        assertEquals(listOf("a"), script("a"))
+        assertEquals(listOf("¶", "a"), script("\na"))
+        assertEquals(Run(LINE_END, Kind.Mark), displayScript("a\n").single().last())
+        assertFailsWith<IllegalArgumentException> { displayScript("") }
+    }
+
+    /** `echo safe \ ` runs the next line, `echo safe \` does not. */
+    @Test
+    fun spacesAtTheEndOfALineAreSeen() {
+        assertEquals(listOf("echo safe \\ ¶", "rm x¶"), script("echo safe \\ \nrm x\n"))
+        assertEquals(listOf("echo safe \\¶", "rm x¶"), script("echo safe \\\nrm x\n"))
+        assertEquals(listOf("a  b‹U+0020›‹U+0020›"), script("a  b  "))
+        assertEquals(listOf("¶", "‹U+0020›"), script("\n "))
+        assertEquals(listOf("a ‹U+0009›"), script("a \t"))
+        // One sent as text is another character than the mark.
+        assertEquals(listOf("a‹U+00B6›"), script("a¶"))
     }
 
     @Test

@@ -17,7 +17,7 @@ class FontTest {
 
     /** Everything a screen can draw for a request. */
     private val shown = ((0x20..0xFF).map { it.toChar().toString() }.flatMap(::display).flatMap { it.text.toList() } +
-        (OPEN_QUOTE + CLOSE_QUOTE + WRAP_MARK).toList()).toSet()
+        (OPEN_QUOTE + CLOSE_QUOTE + WRAP_MARK + LINE_END).toList()).toSet()
 
     @Test
     fun itIsTheReleasedFile() {

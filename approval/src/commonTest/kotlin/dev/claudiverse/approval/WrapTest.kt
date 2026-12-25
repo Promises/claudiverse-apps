@@ -58,6 +58,30 @@ class WrapTest {
     }
 
     @Test
+    fun twoScriptsNeverGiveTheSameScreen() {
+        val alphabet = listOf("a", " ", "\n", "\u202E", "¶")
+        var tails = listOf("")
+        val all = ArrayList<String>()
+        repeat(5) { tails = tails.flatMap { t -> alphabet.map { t + it } }; all += tails }
+        for (columns in listOf(11, 12, 14)) for (head in listOf("", "echo \\", "echo safe \\")) {
+            val screens = HashMap<String, String>()
+            for (tail in all) {
+                val s = head + tail
+                val screen = displayScript(s).flatMap { rows(it, columns) }.joinToString("\n") { it.trimEnd(' ') }
+                assertNull(screens.put(screen, s), "at $columns columns this screen shows two scripts:\n$screen")
+            }
+        }
+    }
+
+    /** The line fills the row, and only its end mark is too much. */
+    @Test
+    fun anEndMarkThatDoesNotFitWrapsLikeText() {
+        assertEquals(listOf("1234567890¶"), rows(displayScript("1234567890\n").single(), 11))
+        assertEquals(listOf("1234567890→", "1¶"), rows(displayScript("12345678901\n").single(), 11))
+        assertEquals(listOf("‹U+10FFFF›¶"), rows(displayScript("\uDBFF\uDFFF\n").single(), MIN_COLUMNS))
+    }
+
+    @Test
     fun nothingIsLostAndNothingIsTooWide() {
         val random = Random(7)
         val alphabet = listOf("a", " ", "/", "\u202E", "\uD83D\uDE00", "\t", "å", "‹")
