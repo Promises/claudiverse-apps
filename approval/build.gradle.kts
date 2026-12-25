@@ -23,3 +23,10 @@ kotlin {
         }
     }
 }
+
+// The font the apps bundle, for the test that it has every glyph a request can show.
+tasks.withType<Test>().configureEach {
+    val font = layout.projectDirectory.file("font/JetBrainsMonoNL-Regular.ttf")
+    inputs.file(font)
+    systemProperty("approval.font", font.asFile.path)
+}
