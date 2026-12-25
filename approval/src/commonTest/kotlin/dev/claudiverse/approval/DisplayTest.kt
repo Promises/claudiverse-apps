@@ -42,7 +42,8 @@ class DisplayTest {
         for (code in 0..0xFFFF) {
             val runs = display(code.toChar().toString())
             assertEquals(1, runs.size)
-            assertEquals(code !in itself, runs[0].escape, "U+${code.toString(16)}")
+            val kind = if (code !in itself) Kind.Escape else if (code <= 0x7E) Kind.Plain else Kind.Letter
+            assertEquals(kind, runs[0].kind, "U+${code.toString(16)}")
             if (code in itself) assertEquals(code.toChar().toString(), runs[0].text)
             assertTrue(seen.add(runs[0].text), "U+${code.toString(16)} looks like another")
         }
@@ -52,13 +53,16 @@ class DisplayTest {
     /** The marks around arguments and escapes, and at the end of a row, cannot come from inside. */
     @Test
     fun ourOwnMarksAreEscapedInsideAString() =
-        listOf(OPEN_QUOTE, CLOSE_QUOTE, "\u2039", "\u203A", WRAP_MARK).forEach { assertTrue(display(it).single().escape, it) }
+        listOf(OPEN_QUOTE, CLOSE_QUOTE, "\u2039", "\u203A", WRAP_MARK).forEach { assertEquals(Kind.Escape, display(it).single().kind, it) }
 
     @Test
-    fun escapesAreRunsOfTheirOwn() = assertEquals(
-        listOf(Run("a", false), Run("‹U+202E›", true), Run("‹U+202E›", true), Run("b", false)),
-        display("a\u202E\u202Eb"),
-    )
+    fun eachKindIsARunOfItsOwnAndEveryEscapeToo() {
+        assertEquals(
+            listOf(Run("ab", Kind.Plain), Run("‹U+202E›", Kind.Escape), Run("‹U+202E›", Kind.Escape), Run("c", Kind.Plain), Run("ÓÅ", Kind.Letter), Run("d", Kind.Plain)),
+            display("ab\u202E\u202EcÓÅd"),
+        )
+        assertEquals(listOf(Run(OPEN_QUOTE, Kind.Mark), Run(CLOSE_QUOTE, Kind.Mark)), displayQuoted(""))
+    }
 
     @Test
     fun aScriptIsSplitAtLineFeedsOnly() {

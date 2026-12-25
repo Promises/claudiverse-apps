@@ -4,33 +4,57 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class WrapTest {
 
-    private fun rows(s: String, columns: Int) = wrap(display(s), columns).map { r -> r.runs.joinToString("") { it.text } to r.continues }
+    private fun rows(runs: List<Run>, columns: Int) = wrap(runs, columns).map { r -> r.joinToString("") { it.text } }
+    private fun rows(s: String, columns: Int) = rows(display(s), columns)
 
     @Test
     fun aRowThatFitsHasNoMark() {
-        assertEquals(listOf("" to false), rows("", 11))
-        assertEquals(listOf("12345678901" to false), rows("12345678901", 11))
+        assertEquals(listOf(""), rows("", 11))
+        assertEquals(listOf("12345678901"), rows("12345678901", 11))
     }
 
     @Test
-    fun aLongerOneLeavesTheLastColumnForTheMark() {
-        assertEquals(listOf("1234567890" to true, "12" to false), rows("123456789012", 11))
+    fun aLongerOneKeepsAColumnForTheMark() {
+        assertEquals(listOf("1234567890→", "12"), rows("123456789012", 11))
+        assertEquals(Run(WRAP_MARK, Kind.Mark), wrap(display("123456789012"), 11).first().last())
     }
 
     @Test
     fun spacesAreKeptWhereTheyAre() {
         // No breaking at words: that would hide how many spaces there are.
-        assertEquals(listOf("rm        " to true, "   -rf /" to false), rows("rm           -rf /", 11))
+        assertEquals(listOf("rm        →", "   -rf /"), rows("rm           -rf /", 11))
     }
 
     @Test
-    fun anEscapeIsNeverSplit() {
-        assertEquals(listOf("abcde" to true, "‹U+202E›" to false), rows("abcde\u202E", 11))
-        assertEquals(listOf("‹U+10FFFF›" to true, "‹U+10FFFF›" to false), rows("\uDBFF\uDFFF\uDBFF\uDFFF", MIN_COLUMNS))
+    fun anEscapeIsNeverSplitAndTheMarkFollowsAtOnce() {
+        assertEquals(listOf("abcde→", "‹U+202E›"), rows("abcde\u202E", 11))
+        assertEquals(listOf("‹U+10FFFF›→", "‹U+10FFFF›"), rows("\uDBFF\uDFFF\uDBFF\uDFFF", MIN_COLUMNS))
+    }
+
+    /**
+     * What the eye gets: rows without their trailing spaces, which nobody can
+     * see. Found in review: with the mark in the last column, "/srv/a" and
+     * "/srv/a   " before an escape gave one and the same screen.
+     */
+    @Test
+    fun twoStringsNeverGiveTheSameScreen() {
+        val alphabet = listOf("a", " ", "\u202E", "→")
+        var tails = listOf("")
+        val all = ArrayList(tails)
+        repeat(5) { tails = tails.flatMap { t -> alphabet.map { t + it } }; all += tails }
+        for (columns in listOf(11, 12, 14, 17)) for (head in listOf("", "/srv/a", "/srv/abcdef")) {
+            val screens = HashMap<String, String>()
+            for (tail in all) {
+                val s = head + tail
+                val screen = rows(displayQuoted(s), columns).joinToString("\n") { it.trimEnd(' ') }
+                assertNull(screens.put(screen, s), "at $columns columns this screen shows two strings:\n$screen")
+            }
+        }
     }
 
     @Test
@@ -42,18 +66,22 @@ class WrapTest {
             val columns = random.nextInt(MIN_COLUMNS, 40)
             val runs = displayQuoted(s)
             val rows = wrap(runs, columns)
-            assertEquals(runs.joinToString("") { it.text }, rows.joinToString("") { r -> r.runs.joinToString("") { it.text } })
-            assertEquals(runs.filter { it.escape }, rows.flatMap { it.runs }.filter { it.escape })
-            rows.forEachIndexed { i, r ->
-                assertEquals(i < rows.lastIndex, r.continues)
-                assertTrue(r.runs.sumOf { it.text.length } + (if (r.continues) 1 else 0) <= columns)
-                assertTrue(r.runs.isNotEmpty())
+            rows.dropLast(1).forEach { assertEquals(Run(WRAP_MARK, Kind.Mark), it.last()) }
+            assertTrue(rows.last().none { it.text == WRAP_MARK })
+            val back = rows.flatMapIndexed { i, r -> if (i < rows.lastIndex) r.dropLast(1) else r }
+            assertEquals(runs.joinToString("") { it.text }, back.joinToString("") { it.text })
+            assertEquals(runs.filter { it.kind == Kind.Escape }, back.filter { it.kind == Kind.Escape })
+            rows.forEach { r ->
+                assertTrue(r.sumOf { it.text.length } <= columns)
+                assertTrue(r.isNotEmpty())
             }
         }
     }
 
     @Test
-    fun aScreenTooNarrowForAnEscapeIsAnError() {
+    fun whatCannotFitIsAnErrorNotALoop() {
         assertFailsWith<IllegalArgumentException> { wrap(display("x"), MIN_COLUMNS - 1) }
+        assertFailsWith<IllegalArgumentException> { wrap(listOf(Run("x".repeat(11), Kind.Escape)), 11) }
+        assertEquals(1, wrap(listOf(Run("x".repeat(10), Kind.Escape)), 11).size)
     }
 }

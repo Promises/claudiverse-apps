@@ -45,12 +45,23 @@ class FontTest {
         }
     }
 
+    /** The drawn shapes, not the glyph numbers: two glyphs could be drawn alike. */
     @Test
-    fun lookAlikesDiffer() {
-        val groups = listOf("lI1|", "O0", "\u2039<", "`'")
-        for (g in groups) for (a in g) for (b in g) if (a < b) {
-            val (x, y) = listOf(a, b).map { font.createGlyphVector(context, charArrayOf(it)).outline.bounds2D to font.createGlyphVector(context, charArrayOf(it)).getGlyphCode(0) }
-            assertTrue(x.second != y.second, "$a and $b share a glyph")
+    fun noTwoCharactersAreDrawnAlike() {
+        fun shape(c: Char): List<List<Double>> {
+            val out = ArrayList<List<Double>>()
+            val at = font.createGlyphVector(context, charArrayOf(c)).outline.getPathIterator(null)
+            val xy = DoubleArray(6)
+            while (!at.isDone) {
+                xy.fill(0.0)
+                out += listOf(at.currentSegment(xy).toDouble()) + xy.toList()
+                at.next()
+            }
+            return out
         }
+        val visible = shown - ' '
+        val same = visible.groupBy(::shape).values.filter { it.size > 1 }
+        assertEquals(emptyList(), same)
+        assertTrue(shape(' ').isEmpty() && visible.none { shape(it).isEmpty() }, "only a space is blank")
     }
 }
