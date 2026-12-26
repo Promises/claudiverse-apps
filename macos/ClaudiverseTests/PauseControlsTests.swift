@@ -9,7 +9,7 @@ final class PauseControlsTests: XCTestCase {
              host: nil, fleet: fleet, origin: "manual", canNotify: false, workingDirectory: nil, insertedAt: nil, mode: nil,
              claudeSessionId: nil, clientVersion: nil, conversationId: nil, access: nil, accessExplicit: false, notifyGrant: nil,
              notifyUntil: nil, profileId: nil, isProtected: false, backgroundRunning: 0,
-             paused: paused, pausedReason: reason, pausedSince: nil, pausedFleet: reason == "fleet" ? fleet : nil)
+             paused: paused, pausedReason: reason, pausedSince: nil, pausedFleet: reason == "fleet" ? fleet : nil, kind: nil)
     }
 
     func testAFleetRowCountsItsSeatsAndSlots() {
