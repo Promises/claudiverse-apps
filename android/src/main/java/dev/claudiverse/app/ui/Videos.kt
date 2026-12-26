@@ -267,10 +267,12 @@ private class VideoPlayer(context: Context, private val path: String, private va
         error = "This phone cannot play this video. You can still save it."
     }
 
-    /** Music in another app stops while a clip with sound plays, and goes on after it. A silent clip leaves it alone. */
+    /** Music in another app stops while a clip with sound plays, and goes on after it. A silent clip leaves it alone. During a call the sound is not given: then it plays without. */
     @Suppress("DEPRECATION") // The newer calls need Android 8.
     private fun play() {
-        if (hasSound) audio.requestAudioFocus(focus, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+        val given = !hasSound || audio.requestAudioFocus(focus, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        val volume = if (given) 1f else 0f
+        media.setVolume(volume, volume)
         media.start()
         playing = true
     }
