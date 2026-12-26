@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.graphics.SurfaceTexture
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Build
 import android.provider.MediaStore
@@ -142,7 +143,7 @@ fun VideoViewer(video: LocalVideo, onClose: () -> Unit) {
     // Turning the phone makes all this anew: it goes on where it was.
     var at by rememberSaveable { mutableIntStateOf(0) }
     var paused by rememberSaveable { mutableStateOf(false) }
-    val player = remember(video) { VideoPlayer(video.file.path, at, paused) }
+    val player = remember(video) { VideoPlayer(context, video.file.path, at, paused) }
     LaunchedEffect(player.position, player.playing, player.ready) { if (player.ready) { at = player.position; paused = !player.playing } }
     DisposableEffect(player) { onDispose { player.release() } }
     // Out of sight it stops; but not for good when the phone is only being turned.
@@ -212,7 +213,13 @@ internal fun clock(ms: Int): String = "%d:%02d".format(ms / 60_000, ms / 1_000 %
  * with Vorbis or Opus) by itself, so no player library is needed. All on the
  * main thread, where Compose reads it.
  */
-private class VideoPlayer(private val path: String, private val startAt: Int, private val startPaused: Boolean) : TextureView.SurfaceTextureListener {
+private class VideoPlayer(context: Context, private val path: String, private val startAt: Int, startPaused: Boolean) : TextureView.SurfaceTextureListener {
+    private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    /** Another app took the sound, a call for example. */
+    private val focus = AudioManager.OnAudioFocusChangeListener { if (it == AudioManager.AUDIOFOCUS_LOSS || it == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) pause() }
+    private var hasSound = false
+    /** Not to begin when it is ready: it was paused before the phone was turned, or the app was left meanwhile. */
+    private var held = startPaused
     private val media = MediaPlayer()
     private var surface: VideoSurface? = null
     private var started = false
@@ -241,10 +248,11 @@ private class VideoPlayer(private val path: String, private val startAt: Int, pr
             media.setOnPreparedListener {
                 ready = true
                 length = it.duration.coerceAtLeast(0)
+                hasSound = runCatching { it.trackInfo.any { t -> t.trackType == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO } }.getOrDefault(true)
                 if (startAt in 1 until length) seek(startAt)
-                if (!startPaused) play()
+                if (!held) play()
             }
-            media.setOnCompletionListener { playing = false; if (length > 0) position = length }
+            media.setOnCompletionListener { stopped(); if (length > 0) position = length }
             media.setOnErrorListener { _, _, _ -> fail(); true }
             media.setDataSource(path)
             media.prepareAsync()
@@ -254,18 +262,34 @@ private class VideoPlayer(private val path: String, private val startAt: Int, pr
     }
 
     private fun fail() {
-        playing = false
+        stopped()
         ready = false
         error = "This phone cannot play this video. You can still save it."
     }
 
-    private fun play() { media.start(); playing = true }
-    fun pause() { if (playing) { media.pause(); playing = false } }
+    /** Music in another app stops while a clip with sound plays, and goes on after it. A silent clip leaves it alone. */
+    @Suppress("DEPRECATION") // The newer calls need Android 8.
+    private fun play() {
+        if (hasSound) audio.requestAudioFocus(focus, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+        media.start()
+        playing = true
+    }
+
+    @Suppress("DEPRECATION")
+    private fun stopped() {
+        playing = false
+        audio.abandonAudioFocus(focus)
+    }
+
+    fun pause() {
+        held = true
+        if (playing) { media.pause(); stopped() }
+    }
     /** From its end it starts over: that is what the player's start does then. */
     fun toggle() { if (ready) { if (playing) pause() else play() } }
     fun seek(ms: Int) { if (ready) { media.seekTo(ms); position = ms } }
     fun tick() { if (ready && playing) position = media.currentPosition }
-    fun release() { if (!released) { released = true; ready = false; playing = false; media.release(); surface?.release() } }
+    fun release() { if (!released) { released = true; ready = false; stopped(); media.release(); surface?.release() } }
 
     override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
         if (released) return

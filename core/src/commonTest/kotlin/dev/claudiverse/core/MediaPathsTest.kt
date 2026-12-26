@@ -2,6 +2,9 @@ package dev.claudiverse.core
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
 
 class MediaPathsTest {
     private fun paths(text: String, vararg expected: String) = assertEquals(expected.toList(), mediaPaths(text), text)
@@ -31,4 +34,20 @@ class MediaPathsTest {
 
     @Test
     fun anUnpairedBacktickHidesNothing() = paths("it`s at /tmp/a.webm", "/tmp/a.webm")
+
+    /**
+     * Found in review: this runs while the screen is drawn, and a long run
+     * without a space (base64, minified JSON) cost its length squared. Forty
+     * seconds for this text then, milliseconds now.
+     */
+    @Test
+    fun aLongRunWithoutSpacesTakesNoTime() {
+        val run = "aZ09+/".repeat(35_000)
+        val took = measureTime {
+            paths("`a/1.webm` $run b/2.webm", "a/1.webm", "b/2.webm")
+            paths("x/.webm$run")
+            paths("`$run` and `a b/$run.webm x`")
+        }
+        assertTrue(took < 3.seconds, "$took")
+    }
 }

@@ -44,7 +44,8 @@ fun mediaPaths(text: String): List<String> {
 }
 
 private val mediaName = Regex("""\.(webm|mp4)\b""", RegexOption.IGNORE_CASE)
-private val barePath = Regex("""[^\s*"'<>()\[\]|]+\.(?:webm|mp4)(?![\w/])""", RegexOption.IGNORE_CASE)
+/** Begins only where a word does: tried at every character, a long run without spaces costs its length squared. */
+private val barePath = Regex("""(?<![^\s*"'<>()\[\]|])[^\s*"'<>()\[\]|]+\.(?:webm|mp4)(?![\w/])""", RegexOption.IGNORE_CASE)
 private val quotedPath = Regex("""[^"'*?<>|{}=]+\.(?:webm|mp4)""", RegexOption.IGNORE_CASE)
 
 private fun isQuotedPath(s: String): Boolean {
