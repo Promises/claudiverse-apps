@@ -58,13 +58,14 @@ private val mediaName = Regex("""\.(webm|mp4)\b""", RegexOption.IGNORE_CASE)
 private val barePath = Regex("""(?<![^\s*"'<>()\[\]|])[^\s*"'<>()\[\]|]+\.(?:webm|mp4)(?![\w/])""", RegexOption.IGNORE_CASE)
 private val quoted = Regex("\"([^\"]+)\"")
 private val option = Regex(""" --?\w""")
+private val endsEarlier = Regex("""\.(?:webm|mp4)[,;:]? """, RegexOption.IGNORE_CASE)
 private val quotedPath = Regex("""[^"'*?<>|{}=]+\.(?:webm|mp4)""", RegexOption.IGNORE_CASE)
 
 private fun isQuotedPath(s: String): Boolean {
     if (!quotedPath.matches(s) || "://" in s || s != s.trim() || !hasName(s)) return false
-    // With spaces it could be a command: a path has its first slash before them, and no options.
+    // With spaces it could be a command, or two paths: one path has its first slash before them, no options, and one end.
     val space = s.indexOf(' ')
-    return space < 0 || (s.indexOf('/') in 0 until space && !option.containsMatchIn(s))
+    return space < 0 || (s.indexOf('/') in 0 until space && !option.containsMatchIn(s) && !endsEarlier.containsMatchIn(s))
 }
 
 /** Not just the extension, as in "the .webm" or "a/.mp4". */

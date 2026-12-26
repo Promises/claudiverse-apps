@@ -29,6 +29,14 @@ class MediaPathsTest {
         paths("```\n~/My clip - final.webm\n```", "~/My clip - final.webm")
     }
 
+    /** Found in review: a line that begins with one path and names another is not one long path. */
+    @Test
+    fun twoPathsOnALineAreTwo() {
+        for (between in listOf(" and ", ", ", " ", "; ")) paths("/a/x.webm$between/a/y.mp4", "/a/x.webm", "/a/y.mp4")
+        paths("`/a/x.webm /a/y.webm`")
+        paths("/a b/x.mp4.webm", "/a b/x.mp4.webm")
+    }
+
     @Test
     fun aPathInQuotes() = paths("Saved as \"~/a b/c.webm\", next to \"lorem\" and d/e.mp4", "~/a b/c.webm", "d/e.mp4")
 
