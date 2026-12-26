@@ -71,6 +71,7 @@ changes.
 | [Transcript](transcript.md) | How a seat's conversation is loaded, built and drawn; Show as Text |
 | [Markdown, tables and copy](markdown-and-tables.md) | The Markdown subset, links, tables copied as cells or Markdown |
 | [Images](images.md) | Images in messages, the image viewer, pasting and uploading files |
+| [Videos](videos.md) | Playing the clips that seats name in their messages |
 | [Agents and background tasks](agents-and-background-tasks.md) | The agent switcher and the background-tasks bar |
 | [Questions and permissions](questions-and-permissions.md) | Question and permission cards, human requests |
 | [Notifications and the menu bar](notifications.md) | macOS notifications per request, the menu bar panel |

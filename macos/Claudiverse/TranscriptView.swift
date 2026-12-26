@@ -308,7 +308,13 @@ struct ItemView: View {
                 }
             }
         case .assistantText(let a):
-            ChatBubble(fromClaude: true) { MarkdownText(a.text, fill: false) }
+            let videos = mediaPaths(text: a.text).map { VideoRef(seatId: session.seatId, messageKey: a.key, path: $0) }
+            ChatBubble(fromClaude: true) {
+                VStack(alignment: .leading, spacing: 6) {
+                    MarkdownText(a.text, fill: false)
+                    if !videos.isEmpty { VideoRows(refs: videos) }
+                }
+            }
         case .thinking(let t):
             ThinkingBubble(text: t.text)
         case .toolUse(let t):

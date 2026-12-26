@@ -176,6 +176,8 @@ final class AppModel {
     let access = AccessBox()
     let client: ClaudiverseClient
     let notifier = Notifier()
+    /// Videos that seats name in their messages, fetched when clicked.
+    @ObservationIgnored private(set) lazy var videos = SeatVideos(api: client.api, access: { [access] in access.value })
     /// The Pool section's data, shared by its sidebar and its page.
     let pool = PoolModel()
     /// Unsent messages per seat, kept until sent or cleared.
@@ -295,6 +297,7 @@ final class AppModel {
         needsYou = [:]
         trelloOpen = []
         selectedSeat = nil
+        videos.clear()
         email = nil
         phase = .signedOut
     }

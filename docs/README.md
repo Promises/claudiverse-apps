@@ -42,7 +42,7 @@ Android has no screen for it), the [fleet board](mac/fleet-board.md),
 [keyboard shortcuts](mac/keyboard-shortcuts.md) and the
 [test harness](mac/test-harness.md). The Mac docs also give the seat view's
 parts their own pages: [agents and background tasks](mac/agents-and-background-tasks.md),
-[Markdown and tables](mac/markdown-and-tables.md) and [images](mac/images.md).
+[Markdown and tables](mac/markdown-and-tables.md), [images](mac/images.md) and [videos](mac/videos.md).
 Android covers the same things in [Seat view](android/seat-view.md).
 
 Only on Android: the [in-app VPN](android/vpn.md) and the
