@@ -9,7 +9,7 @@ import SwiftUI
  * and Open in Preview. Esc or a click on the backdrop closes it.
  *
  * One per window: `.imageViewer()` on a window's root. A transcript opens it
- * through the `showImage` environment action.
+ * through the `showImage` environment action. A video plays in the same place.
  */
 @Observable
 final class ImageViewerModel {
@@ -23,10 +23,13 @@ final class ImageViewerModel {
 
     private(set) var items: [Item] = []
     var index: Int?
+    /// The video that plays, in the images' place.
+    private(set) var video: LocalVideo?
 
     func open(_ items: [Item], at key: String) {
         guard let i = items.firstIndex(where: { $0.key == key }) else { return }
         self.items = items
+        video = nil
         index = i
     }
 
@@ -35,7 +38,15 @@ final class ImageViewerModel {
         index = min(max(i + by, 0), items.count - 1)
     }
 
-    func close() { index = nil }
+    func play(_ video: LocalVideo) {
+        index = nil
+        self.video = video
+    }
+
+    func close() {
+        index = nil
+        video = nil
+    }
 }
 
 extension EnvironmentValues {
@@ -54,7 +65,10 @@ private struct ImageViewerHost: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(viewer)
-            .overlay { if viewer.index != nil { ImageViewer(model: viewer) } }
+            .overlay {
+                if let video = viewer.video { VideoViewer(video: video) { viewer.close() }.id(video.file) }
+                else if viewer.index != nil { ImageViewer(model: viewer) }
+            }
     }
 }
 
