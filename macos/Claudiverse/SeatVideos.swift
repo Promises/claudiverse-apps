@@ -8,7 +8,7 @@ struct VideoRef: Hashable {
     let messageKey: String
     let path: String
 
-    var name: String { path.split(separator: "/").last.map(String.init) ?? path }
+    var name: String { SeatVideos.plain(path.split(separator: "/").last.map(String.init) ?? path) }
 }
 
 /// A video on this Mac.
@@ -44,14 +44,17 @@ final class SeatVideos {
     @ObservationIgnored private let access: () -> ServerAccess
     @ObservationIgnored private let folder: URL
     @ObservationIgnored private let limit: Int64
+    /// Opened less than this many seconds ago it is not dropped: it may be playing in another window.
+    @ObservationIgnored private let spare: TimeInterval
     /// Goes up at a sign-out: what was asked for before it is not shown.
     @ObservationIgnored private var session = 0
 
-    init(api: Api, access: @escaping () -> ServerAccess, folder: URL = SeatVideos.cache, limit: Int64 = 500 << 20) {
+    init(api: Api, access: @escaping () -> ServerAccess, folder: URL = SeatVideos.cache, limit: Int64 = 500 << 20, spare: TimeInterval = 3_600) {
         self.api = api
         self.access = access
         self.folder = folder
         self.limit = limit
+        self.spare = spare
     }
 
     static let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
@@ -134,9 +137,9 @@ final class SeatVideos {
             return (f, Int64(v.fileSize ?? 0), v.contentModificationDate ?? .distantPast)
         }
         var left = limit - (Self.size(new) ?? 0)
-        for (f, size, _) in files.sorted(by: { $0.2 > $1.2 }) {
+        for (f, size, opened) in files.sorted(by: { $0.2 > $1.2 }) {
             left -= size
-            if left < 0 { try? FileManager.default.removeItem(at: f) }
+            if left < 0, -opened.timeIntervalSinceNow >= spare { try? FileManager.default.removeItem(at: f) }
         }
     }
 
@@ -152,11 +155,19 @@ final class SeatVideos {
         return t.last.map { ".!?".contains($0) } ?? true ? t : t + "."
     }
 
+    /// Without what cannot be seen: a mark that turns the direction makes "gpj.webm" read as another kind of file.
+    nonisolated static func plain(_ text: String) -> String {
+        String(String.UnicodeScalarView(text.unicodeScalars.filter { ![.format, .control].contains($0.properties.generalCategory) }))
+    }
+
     /// A name for a file of this kind: the seat chose it, so no folders, not hidden, and always with the extension of what it is.
     static func name(_ given: String, _ ext: String) -> String {
         let last = given.components(separatedBy: CharacterSet(charactersIn: "/:\0").union(.newlines)).last ?? ""
-        let base = (last.lowercased().hasSuffix("." + ext) ? String(last.dropLast(ext.count + 1)) : last).trimmingCharacters(in: CharacterSet(charactersIn: ". "))
-        return (base.isEmpty ? "video" : String(base.prefix(120))) + "." + ext
+        let whole = plain(last)
+        var base = (whole.lowercased().hasSuffix("." + ext) ? String(whole.dropLast(ext.count + 1)) : whole).trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+        // A character can be many units, of which APFS takes 255; other file systems count bytes, which are more. A number may follow.
+        while base.utf8.count > 200 { base.removeLast() }
+        return (base.isEmpty ? "video" : base) + "." + ext
     }
 
     // MARK: elsewhere

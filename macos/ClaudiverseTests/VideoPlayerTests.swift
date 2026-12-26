@@ -35,10 +35,10 @@ final class VideoPlayerTests: XCTestCase {
         (try? await view.callAsyncJavaScript("const v = document.querySelector('video'); return Number(\(js))", arguments: [:], contentWorld: .defaultClient) as? Double) ?? -1
     }
 
-    private func open(_ data: Data, failed: @escaping () -> Void = {}) async throws -> PlayerWebView {
+    private func open(_ data: Data, close: @escaping () -> Void = {}, failed: @escaping () -> Void = {}) async throws -> PlayerWebView {
         let file = folder.appendingPathComponent("abc.webm")
         try data.write(to: file)
-        window.contentView = NSHostingView(rootView: VideoPlayerView(file: file, failed: failed).frame(width: 320, height: 240))
+        window.contentView = NSHostingView(rootView: VideoPlayerView(file: file, close: close, failed: failed).frame(width: 320, height: 240))
         window.orderFrontRegardless()
         try await until("the player") { self.find(self.window.contentView) != nil }
         return find(window.contentView)!
@@ -57,6 +57,52 @@ final class VideoPlayerTests: XCTestCase {
         window.contentView = NSView()
         try await until("gone") { await self.ask(view, "v === null") == 1 }
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), ["abc.webm"], "its page goes with it")
+    }
+
+    /// The app lives on in the menu bar when its windows are closed, and AppKit keeps a closed window's views.
+    func testStopsWithItsWindow() async throws {
+        var closed = false
+        let view = try await open(Self.clip, close: { closed = true })
+        try await until("playing") { await self.ask(view, "v.currentTime") > 0.2 }
+        window.close()
+        try await until("paused") { await self.ask(view, "v.paused") == 1 }
+        let at = await ask(view, "v.currentTime")
+        XCTAssertLessThan(at, 1.9, "paused, not at its end")
+        XCTAssertTrue(closed, "the viewer goes too, or the window would open with it next time")
+    }
+
+    /// Over the sign-in screen there is neither a video nor a picture.
+    func testASignOutClosesTheViewer() async throws {
+        let file = folder.appendingPathComponent("abc.webm")
+        try Self.clip.write(to: file)
+        let state = SignedIn()
+        window.contentView = NSHostingView(rootView: Root(state: state))
+        window.orderFrontRegardless()
+        try await until("the viewer") { state.viewer != nil }
+        let viewer = try XCTUnwrap(state.viewer)
+        viewer.play(LocalVideo(file: file, name: "lorem.webm"))
+        try await until("the player") { self.find(self.window.contentView) != nil }
+        let view = find(window.contentView)!
+        try await until("playing") { await self.ask(view, "v.currentTime") > 0.2 }
+        state.phase = .signedOut
+        try await until("closed") { viewer.video == nil && self.find(self.window.contentView) == nil }
+        try await until("silent") { await self.ask(view, "v === null || v.paused") == 1 }
+    }
+
+    @Observable final class SignedIn {
+        var phase = AppModel.Phase.signedIn
+        @ObservationIgnored var viewer: ImageViewerModel?
+    }
+
+    private struct Root: View {
+        let state: SignedIn
+        var body: some View { Inner(state: state).frame(width: 320, height: 240).modifier(ImageViewerHost(phase: state.phase)) }
+    }
+
+    private struct Inner: View {
+        let state: SignedIn
+        @Environment(ImageViewerModel.self) private var viewer
+        var body: some View { Color.clear.onAppear { state.viewer = viewer } }
     }
 
     func testAFileThatIsNoVideoIsSaid() async throws {

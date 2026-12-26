@@ -13,9 +13,9 @@ final class SeatVideosTests: XCTestCase {
     override func setUp() async throws { folder = FileManager.default.temporaryDirectory.appendingPathComponent("lorem-\(UUID().uuidString)") }
     override func tearDown() async throws { try? FileManager.default.removeItem(at: folder) }
 
-    private func videos(limit: Int64 = 1 << 20) -> SeatVideos {
+    private func videos(limit: Int64 = 1 << 20, spare: TimeInterval = 0) -> SeatVideos {
         let url = server.url
-        return SeatVideos(api: Api(access: { ServerAccess(baseUrl: url, token: "lorem") }), access: { ServerAccess(baseUrl: url, token: "lorem") }, folder: folder, limit: limit)
+        return SeatVideos(api: Api(access: { ServerAccess(baseUrl: url, token: "lorem") }), access: { ServerAccess(baseUrl: url, token: "lorem") }, folder: folder, limit: limit, spare: spare)
     }
 
     private var files: [String] { ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted() }
@@ -102,6 +102,11 @@ final class SeatVideosTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(20))
         }
         XCTAssertEqual(files, ["b.webm", "c.webm"])
+        // One that was just opened may be playing in another window.
+        let kept = videos(limit: 1, spare: 60)
+        server.file = "/api/files/d"
+        _ = await kept.video(VideoRef(seatId: 7, messageKey: "d", path: "x/d.webm"))
+        XCTAssertEqual(files, ["b.webm", "c.webm", "d.webm"])
     }
 
     func testWordsOfAnError() {
@@ -110,15 +115,18 @@ final class SeatVideosTests: XCTestCase {
     }
 
     func testNames() throws {
-        for (given, name) in [("lorem.webm", "lorem.webm"), ("Lorem ipsum.WEBM", "Lorem ipsum.webm"), ("../../lorem.app", "lorem.app.webm"), (".hidden", "hidden.webm"), ("", "video.webm"), ("a\nb", "b.webm"), (".webm", "video.webm")] {
+        for (given, name) in [("lorem.webm", "lorem.webm"), ("Lorem ipsum.WEBM", "Lorem ipsum.webm"), ("../../lorem.app", "lorem.app.webm"), (".hidden", "hidden.webm"), ("", "video.webm"), ("a\nb", "b.webm"), (".webm", "video.webm"), ("lorem\u{202E}gpj.webm", "loremgpj.webm")] {
             XCTAssertEqual(SeatVideos.name(given, "webm"), name, given)
         }
+        XCTAssertEqual(VideoRef(seatId: 1, messageKey: "", path: "~/a/lorem\u{202E}gpj.webm").name, "loremgpj.webm")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let from = folder.appendingPathComponent("abc.webm"), to = folder.appendingPathComponent("to")
         try FileManager.default.createDirectory(at: to, withIntermediateDirectories: true)
         try Data("new".utf8).write(to: from)
         try Data("mine".utf8).write(to: to.appendingPathComponent("lorem.webm"))
         XCTAssertEqual(try SeatVideos.copy(LocalVideo(file: from, name: "lorem.webm"), into: to).lastPathComponent, "lorem 2.webm")
+        let long = SeatVideos.name(String(repeating: "a\u{301}\u{302}\u{303}", count: 120), "webm")
+        for _ in 0..<2 { XCTAssertNoThrow(try SeatVideos.copy(LocalVideo(file: from, name: long), into: to), "one character can be many units") }
         XCTAssertEqual(try String(contentsOf: to.appendingPathComponent("lorem.webm"), encoding: .utf8), "mine", "never over a file")
     }
 }

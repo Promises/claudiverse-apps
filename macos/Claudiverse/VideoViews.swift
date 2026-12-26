@@ -183,10 +183,22 @@ struct VideoPlayerView: NSViewRepresentable {
 final class PlayerWebView: WKWebView {
     var close: () -> Void = {}
 
-    /// Keys go to the video, not to the text field behind it.
+    private var closing: NSObjectProtocol?
+
+    /// Keys go to the video, not to the text field behind it. And it stops with its window: that one can close
+    /// and keep its views, and a video with sound would be heard from the menu bar.
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        if let window { DispatchQueue.main.async { window.makeFirstResponder(self) } }
+        closing.map(NotificationCenter.default.removeObserver)
+        closing = nil
+        guard let window else { return pauseAllMediaPlayback {} }
+        closing = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.pauseAllMediaPlayback {}
+                self?.close()
+            }
+        }
+        DispatchQueue.main.async { window.makeFirstResponder(self) }
     }
 
     override func keyDown(with event: NSEvent) {

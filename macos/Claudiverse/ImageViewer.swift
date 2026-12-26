@@ -56,10 +56,17 @@ extension EnvironmentValues {
 
 extension View {
     /// Gives this window an image viewer, drawn over everything in it.
-    func imageViewer() -> some View { modifier(ImageViewerHost()) }
+    func imageViewer() -> some View { modifier(AppImageViewer()) }
 }
 
-private struct ImageViewerHost: ViewModifier {
+private struct AppImageViewer: ViewModifier {
+    @Environment(AppModel.self) private var app
+
+    func body(content: Content) -> some View { content.modifier(ImageViewerHost(phase: app.phase)) }
+}
+
+struct ImageViewerHost: ViewModifier {
+    let phase: AppModel.Phase
     @State private var viewer = ImageViewerModel()
 
     func body(content: Content) -> some View {
@@ -69,6 +76,8 @@ private struct ImageViewerHost: ViewModifier {
                 if let video = viewer.video { VideoViewer(video: video) { viewer.close() }.id(video.file) }
                 else if viewer.index != nil { ImageViewer(model: viewer) }
             }
+            // Nothing of a seat's stays over the sign-in screen, nor is heard there.
+            .onChange(of: phase) { if phase != .signedIn { viewer.close() } }
     }
 }
 
