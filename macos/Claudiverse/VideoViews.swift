@@ -191,7 +191,13 @@ final class PlayerWebView: WKWebView {
         super.viewDidMoveToWindow()
         closing.map(NotificationCenter.default.removeObserver)
         closing = nil
-        guard let window else { return pauseAllMediaPlayback {} }
+        guard let window else {
+            // Full screen takes it out of one window and puts it in another at once: only when it stays out does it stop.
+            DispatchQueue.main.async { [weak self] in
+                if let self, self.window == nil { self.pauseAllMediaPlayback {} }
+            }
+            return
+        }
         closing = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.pauseAllMediaPlayback {}
