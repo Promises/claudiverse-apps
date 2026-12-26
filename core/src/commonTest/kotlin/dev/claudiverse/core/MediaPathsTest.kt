@@ -19,6 +19,19 @@ class MediaPathsTest {
         paths("Lagret i `~/Skjermbilder/blåbær.webm`", "~/Skjermbilder/blåbær.webm")
     }
 
+    /** What the operator got when asking for the full path: twice, in code blocks, and no video under it. */
+    @Test
+    fun aPathOnItsOwnLine() {
+        val path = "/Users/me/Movies/Game recordings/lorem-480p.webm"
+        paths("```\n$path\n```\n\nThere's a space in \"Game recordings\", so in the terminal, put it in quotes:\n\n```bash\n\"$path\"\n```", path)
+        paths("  ~/a b/c.mp4  \n'~/d e/f.webm'", "~/a b/c.mp4", "~/d e/f.webm")
+        paths("Here it is:\n$path", path)
+        paths("```\n~/My clip - final.webm\n```", "~/My clip - final.webm")
+    }
+
+    @Test
+    fun aPathInQuotes() = paths("Saved as \"~/a b/c.webm\", next to \"lorem\" and d/e.mp4", "~/a b/c.webm", "d/e.mp4")
+
     @Test
     fun eachOnceInOrder() = paths("`b/2.webm`, `a/1.webm` and again b/2.webm", "b/2.webm", "a/1.webm")
 
@@ -29,6 +42,7 @@ class MediaPathsTest {
         paths("Run `ffmpeg -i a/in.mp4 out/clip.webm` or `/usr/bin/ffmpeg -i x.mp4 y.webm`")
         paths("`clips/*.webm`, `#EXT-X-MAP:URI=\"init.mp4\"`, `{a,b}.webm`")
         paths("```\ncp /tmp/a.webm /tmp/b.webm\n```")
+        paths("```\n/usr/bin/ffmpeg -i /tmp/a.mp4 /tmp/b.webm\nopen \"/tmp/a b.webm\"\nclip.webm\nhttps://example.com/a.webm\n```")
         paths("A bare clip.webm in a sentence, manifest.webmanifest and x/y.mp4/z")
     }
 
@@ -47,6 +61,7 @@ class MediaPathsTest {
             paths("`a/1.webm` $run b/2.webm", "a/1.webm", "b/2.webm")
             paths("x/.webm$run")
             paths("`$run` and `a b/$run.webm x`")
+            paths("/$run\n\"/$run\"\n\"$run \"a")
         }
         assertTrue(took < 3.seconds, "$took")
     }

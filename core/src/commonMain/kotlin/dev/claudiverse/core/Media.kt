@@ -22,8 +22,10 @@ data class SeatMedia(
  * asked for.
  *
  * In backticks a path may have spaces and may be a bare file name. Outside
- * them it needs a slash and ends at a space. Web links, commands and code
- * blocks are left alone.
+ * them it needs a slash and ends at a space, unless it is in quotes or has a
+ * line to itself. That line may be in a code block, which is how a seat gives
+ * a path to copy; the rest of a code block, web links and commands are left
+ * alone.
  */
 fun mediaPaths(text: String): List<String> {
     if (!mediaName.containsMatchIn(text)) return emptyList()
@@ -31,13 +33,21 @@ fun mediaPaths(text: String): List<String> {
     var fenced = false
     for (line in text.lineSequence()) {
         if (line.trimStart().startsWith("```")) { fenced = !fenced; continue }
+        val whole = line.trim().let { if (it.length > 2 && it.first() == it.last() && it.first() in "\"'") it.substring(1, it.length - 1) else it }
+        if ((whole.startsWith("/") || whole.startsWith("~/")) && isQuotedPath(whole)) { found += whole; continue }
         if (fenced) continue
         // Odd pieces are between backticks. An unpaired one is no quote: what follows is plain text.
         val pieces = line.split('`')
         pieces.forEachIndexed { i, piece ->
             if (i % 2 == 1 && i < pieces.lastIndex) {
                 if (isQuotedPath(piece)) found += piece
-            } else barePath.findAll(piece).map { it.value }.filterTo(found) { '/' in it && "://" !in it && hasName(it) }
+            } else {
+                val rest = quoted.replace(piece) { q ->
+                    val path = q.groupValues[1]
+                    if ('/' in path && isQuotedPath(path)) { found += path; " " } else q.value
+                }
+                barePath.findAll(rest).map { it.value }.filterTo(found) { '/' in it && "://" !in it && hasName(it) }
+            }
         }
     }
     return found.toList()
@@ -46,13 +56,15 @@ fun mediaPaths(text: String): List<String> {
 private val mediaName = Regex("""\.(webm|mp4)\b""", RegexOption.IGNORE_CASE)
 /** Begins only where a word does: tried at every character, a long run without spaces costs its length squared. */
 private val barePath = Regex("""(?<![^\s*"'<>()\[\]|])[^\s*"'<>()\[\]|]+\.(?:webm|mp4)(?![\w/])""", RegexOption.IGNORE_CASE)
+private val quoted = Regex("\"([^\"]+)\"")
+private val option = Regex(""" --?\w""")
 private val quotedPath = Regex("""[^"'*?<>|{}=]+\.(?:webm|mp4)""", RegexOption.IGNORE_CASE)
 
 private fun isQuotedPath(s: String): Boolean {
     if (!quotedPath.matches(s) || "://" in s || s != s.trim() || !hasName(s)) return false
     // With spaces it could be a command: a path has its first slash before them, and no options.
     val space = s.indexOf(' ')
-    return space < 0 || (s.indexOf('/') in 0 until space && " -" !in s)
+    return space < 0 || (s.indexOf('/') in 0 until space && !option.containsMatchIn(s))
 }
 
 /** Not just the extension, as in "the .webm" or "a/.mp4". */
