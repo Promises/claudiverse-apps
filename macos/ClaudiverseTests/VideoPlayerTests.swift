@@ -71,6 +71,29 @@ final class VideoPlayerTests: XCTestCase {
         XCTAssertTrue(closed, "the viewer goes too, or the window would open with it next time")
     }
 
+    /// As full screen does it: out of its window and into another at once, and back. It plays on, and stops when it stays out.
+    func testPlaysOnInAnotherWindow() async throws {
+        var closed = false
+        let view = try await open(Self.clip, close: { closed = true })
+        _ = try? await view.callAsyncJavaScript("document.querySelector('video').loop = true", arguments: [:], contentWorld: .defaultClient)
+        try await until("playing") { await self.ask(view, "v.currentTime") > 0.2 }
+        let home = try XCTUnwrap(view.superview)
+        let full = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 320, height: 240), styleMask: [.borderless], backing: .buffered, defer: false)
+        full.isReleasedWhenClosed = false
+        full.orderFrontRegardless()
+        for place in [full.contentView!, home] {
+            view.removeFromSuperview()
+            place.addSubview(view)
+            try await Task.sleep(for: .milliseconds(400))
+            let paused = await ask(view, "v.paused")
+            XCTAssertEqual(paused, 0)
+        }
+        full.close()
+        XCTAssertFalse(closed, "not its window any more")
+        view.removeFromSuperview()
+        try await until("paused") { await self.ask(view, "v.paused") == 1 }
+    }
+
     /// Over the sign-in screen there is neither a video nor a picture.
     func testASignOutClosesTheViewer() async throws {
         let file = folder.appendingPathComponent("abc.webm")
