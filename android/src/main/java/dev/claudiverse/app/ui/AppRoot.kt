@@ -381,6 +381,7 @@ fun AppRoot(
                                     app.api.signOut()
                                 } finally {
                                     app.settings.save(app.settings.config.value.copy(token = ""))
+                                    app.videos.clear()
                                 }
                             },
                         )

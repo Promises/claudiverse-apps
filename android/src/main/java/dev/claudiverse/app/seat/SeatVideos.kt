@@ -9,6 +9,8 @@ import dev.claudiverse.core.SeatMedia
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,13 +50,16 @@ class SeatVideos(context: Context, private val api: Api, private val scope: Coro
     private val folder = File(context.cacheDir, "videos")
     private val states = MutableStateFlow<Map<VideoRef, VideoState>>(emptyMap())
     val all: StateFlow<Map<VideoRef, VideoState>> = states.asStateFlow()
+    /** What is on its way; ended at a sign-out. */
+    private var loads = SupervisorJob(scope.coroutineContext[Job])
 
     /** Fetch what is at the path now, on the seat's machine; bytes that are here already are not downloaded again. */
     fun load(ref: VideoRef) {
         if (states.value[ref] is VideoState.Loading) return
-        fun show(s: VideoState) = states.update { it + (ref to s) }
+        val mine = loads
+        fun show(s: VideoState) = states.update { if (mine.isActive) it + (ref to s) else it }
         show(VideoState.Loading(null, null))
-        scope.launch(Dispatchers.IO) {
+        scope.launch(mine + Dispatchers.IO) {
             try {
                 val media = api.seatMedia(ref.seatId, ref.path)
                 if (!media.mediaType.startsWith("video/")) throw ApiException("It is not a video, but ${media.mediaType.ifEmpty { "something unknown" }}")
@@ -66,6 +71,16 @@ class SeatVideos(context: Context, private val api: Api, private val scope: Coro
                 show(VideoState.Failed(e.message?.substringAfter("HTTP ")?.replace(Regex("^\\d{3}: "), "") ?: "not loaded"))
             }
         }
+    }
+
+    /** Sign-out: whoever signs in next may be somebody else. */
+    fun clear() {
+        val before = loads
+        loads = SupervisorJob(scope.coroutineContext[Job])
+        before.cancel()
+        states.value = emptyMap()
+        // Once the last of them has let go of its file, or it would leave one behind.
+        scope.launch(Dispatchers.IO) { before.join(); folder.listFiles()?.forEach { it.delete() } }
     }
 
     private suspend fun fetch(media: SeatMedia, progress: (Long) -> Unit): File {
