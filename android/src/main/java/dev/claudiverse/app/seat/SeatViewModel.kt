@@ -122,6 +122,11 @@ class SeatViewModel(private val app: AppContainer, val seatId: Long) : ViewModel
     /** Pictures in this seat's messages, loaded through the app's shared cache. */
     val images: TranscriptImages get() = app.images
 
+    /** Videos named in messages, as far as they have been fetched. */
+    val videos: SeatVideos get() = app.videos
+
+    fun video(messageKey: String, path: String) = VideoRef(seatId, messageKey, path)
+
     private val state = MutableStateFlow(SeatUiState())
     val ui: StateFlow<SeatUiState> = state.asStateFlow()
 

@@ -7,6 +7,7 @@ import android.os.Build
 import android.util.Log
 import dev.claudiverse.app.seat.Drafts
 import dev.claudiverse.app.seat.PrefsOutboxStore
+import dev.claudiverse.app.seat.SeatVideos
 import dev.claudiverse.app.seat.TranscriptImages
 import dev.claudiverse.app.update.AppUpdates
 import dev.claudiverse.app.vpn.AppVpn
@@ -79,6 +80,8 @@ class AppContainer private constructor(context: Context) {
     val models = ModelCatalogs(api, scope)
     /** Pictures in transcripts, cached by file. */
     val images = TranscriptImages(api)
+    /** Videos that seats name in their messages, fetched when tapped. */
+    val videos = SeatVideos(context, api, scope)
     /** Live changes to the Anthropic account pool (operator:events "pool"), while the Pool tab or the watcher listens. */
     val poolEvents = PoolEvents(socket, scope)
     private var poolWatchers = 0

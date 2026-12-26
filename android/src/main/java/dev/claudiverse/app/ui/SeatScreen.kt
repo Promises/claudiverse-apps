@@ -112,6 +112,9 @@ import dev.claudiverse.app.seat.forceableSkip
 import dev.claudiverse.core.SeatAgent
 import dev.claudiverse.core.TimelineRow
 import dev.claudiverse.core.TranscriptImage
+import dev.claudiverse.core.mediaPaths
+import dev.claudiverse.app.seat.VideoRef
+import dev.claudiverse.app.seat.VideoState
 import dev.claudiverse.core.TranscriptItem
 
 @Composable
@@ -154,6 +157,17 @@ fun SeatScreen(vm: SeatViewModel, showInfo: Boolean, onShowInfo: (Boolean) -> Un
     val allImages = remember(shownImages) { shownImages.map { it.first } }
     var viewerAt by remember { mutableStateOf<Int?>(null) }
     viewerAt?.let { at -> ImageViewer(allImages, at, vm.images, captions = shownImages.map { it.second }, onClose = { viewerAt = null }) }
+    val videos by vm.videos.all.collectAsStateWithLifecycle()
+    // Kept when the phone is turned, which a video invites to: message and path.
+    var playing by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
+    playing?.let { (key, path) ->
+        val ref = vm.video(key, path)
+        val video = (videos[ref] as? VideoState.Ready)?.video
+        // Looked at when it opens (or the phone was turned) and not after: a player that has the file open plays on without it.
+        val here = remember(video) { video != null && video.isHere }
+        LaunchedEffect(video) { if (video != null && !here) vm.videos.load(ref) }
+        if (video != null && here) VideoViewer(video, onClose = { playing = null })
+    }
     // Files waiting for the next send, as the Mac's composer holds them.
     var attachments by remember { mutableStateOf(listOf<PickedFile>()) }
     val context = LocalContext.current
@@ -245,6 +259,7 @@ fun SeatScreen(vm: SeatViewModel, showInfo: Boolean, onShowInfo: (Boolean) -> Un
                     is TimelineRow.Entry -> TranscriptRow(
                         row.item, vm,
                         onImage = { image -> viewerAt = allImages.indexOf(image).coerceAtLeast(0) },
+                        videos = { videos[it] }, onVideo = { playing = it.messageKey to it.path },
                         time = row.at?.let { Timeline.label(it) },
                         revealed = row.key in revealed,
                         onToggle = { revealed = if (row.key in revealed) revealed - row.key else revealed + row.key },
@@ -638,6 +653,7 @@ private fun Composer(
 @Composable
 private fun TranscriptRow(
     item: TranscriptItem, vm: SeatViewModel, onImage: (TranscriptImage) -> Unit,
+    videos: (VideoRef) -> VideoState?, onVideo: (VideoRef) -> Unit,
     time: String?, revealed: Boolean, onToggle: () -> Unit,
     agentFor: (toolUseId: String) -> SeatAgent?, onOpenAgent: (agentId: String) -> Unit,
 ) {
@@ -654,7 +670,11 @@ private fun TranscriptRow(
             }
         }
         is TranscriptItem.AssistantText -> ChatBubble(fromClaude = true, time = time, revealed = revealed, onClick = onToggle, onCopy = onCopy) {
-            MarkdownText(item.text)
+            val named = remember(item.key, item.text) { mediaPaths(item.text).map { vm.video(item.key, it) } }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                MarkdownText(item.text)
+                if (named.isNotEmpty()) VideoThumbs(named, videos, vm.videos::load, onVideo)
+            }
         }
         is TranscriptItem.Thinking -> ThinkingBubble(item.text, time, revealed, onToggle, onCopy)
         is TranscriptItem.ToolUse -> ToolRow(item, agentFor(item.toolUseId), onOpenAgent, vm, onImage, time, onCopy)

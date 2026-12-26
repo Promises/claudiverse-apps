@@ -298,6 +298,18 @@ class Api internal constructor(private val access: () -> ServerAccess, private v
         return UploadedFile(o.requireStr("file_id"), o.str("name") ?: file.name, o.long("size") ?: 0, o.requireStr("url"))
     }
 
+    /**
+     * Have a file that a seat named brought from its machine to the server's
+     * store: [path] as the seat wrote it, resolved there (`~`, or relative to
+     * the seat's folder). Videos and images only, told by their first bytes.
+     * It can take a minute; asking again meanwhile is safe. App or super
+     * token. 403 outside the folders the machine allows, 404 no such file, 409
+     * its host agent is too old, 413 too big, 415 no video or image, 504 offline.
+     */
+    @Throws(Exception::class)
+    suspend fun seatMedia(seatId: Long, path: String): SeatMedia =
+        SeatMedia.from(call(HttpMethod.Post, listOf("sessions", "$seatId", "media"), json = buildJsonObject { put("path", path) }, waitMs = MEDIA_WAIT_MS))
+
     // --- the operator's attention ---
 
     /** Open requests from seats asking for the operator. */
@@ -963,6 +975,9 @@ class Api internal constructor(private val access: () -> ServerAccess, private v
 
     // --- plumbing ---
 
+    /** The server waits up to 60 s for a machine to send a file. */
+    private val MEDIA_WAIT_MS = 75_000L
+
     /** A finished response: status and the whole body, already read. */
     private class Reply(val code: Int, val message: String, val body: String, val retryAfter: String?)
 
@@ -1003,9 +1018,12 @@ class Api internal constructor(private val access: () -> ServerAccess, private v
         json: JsonObject? = null,
         content: OutgoingContent? = null,
         signedIn: Boolean = true,
+        /** For a call the server answers late: it says nothing at all meanwhile. */
+        waitMs: Long? = null,
     ): JsonObject {
         val reply = request(method, url(segments, query, signedIn), token = if (signedIn) access().token else null) {
             json?.let { setBody(TextContent(it.toString(), ContentType.Application.Json)) }
+            waitMs?.let { timeout { requestTimeoutMillis = it; socketTimeoutMillis = it } }
             content?.let {
                 setBody(it)
                 timeout { requestTimeoutMillis = TRANSFER_TIMEOUT_MS }
