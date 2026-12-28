@@ -47,10 +47,13 @@ object SessionChoices {
     // 200K model with the 1M beta, never on Opus 4.5/4.1 or Haiku 4.5.
     // Haiku 5.5 is new in 2.1.293.
     val models = listOf(
+        ModelChoice("Opus 5.6", "claude-opus-5-6", oneM = false),
         ModelChoice("Opus 5.5", "claude-opus-5-5", oneM = false),
         ModelChoice("Opus 5", "claude-opus-5", oneM = false),
+        ModelChoice("Sonnet 5.6", "claude-sonnet-5-6", oneM = false),
         ModelChoice("Sonnet 5.5", "claude-sonnet-5-5", oneM = false),
         ModelChoice("Sonnet 5", "claude-sonnet-5", oneM = false),
+        ModelChoice("Fable 5.2", "claude-fable-5-2", oneM = false),
         ModelChoice("Fable 5.1", "claude-fable-5-1", oneM = false),
         ModelChoice("Fable 5", "claude-fable-5", oneM = false),
         ModelChoice("Mythos 5.1", "claude-mythos-5-1", oneM = false),
@@ -87,14 +90,16 @@ object SessionChoices {
     val modes = listOf(Choice("default", "Default"), Choice("acceptEdits", "Accept edits"), Choice("plan", "Plan"), Choice("auto", "Auto"))
 
     /**
-     * A seat reports e.g. "claude-opus-5-5" (or a dated id); match exactly so 5
-     * and 5.5 stay apart. A model a seat was started with may carry `[1m]`.
+     * A seat reports e.g. "claude-opus-5-5" (or a dated id, "claude-opus-5-20260901");
+     * match exactly so 5 and 5.5 stay apart, and Fable 5 and 5.2: only a whole
+     * date counts as one. A model a seat was started with may carry `[1m]`.
      */
     fun isRunning(model: ModelChoice, running: String?): Boolean {
         val r = running?.replace(ONE_M, "") ?: return false
-        return r == model.id || r.startsWith(model.id + "-2")
+        return r == model.id || r.startsWith(model.id) && DATE.matches(r.substring(model.id.length))
     }
 
+    private val DATE = Regex("""-20\d{6}""")
     private val ONE_M = Regex("""\[1m]""", RegexOption.IGNORE_CASE)
 }
 

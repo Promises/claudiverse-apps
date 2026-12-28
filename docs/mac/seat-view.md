@@ -108,7 +108,7 @@ Left to right:
 
 Three sections. Each header shows what the seat reports now.
 
-- **Model: <model>** (or `unknown`). The current models, each as a menu item. For models with a 1M-context build, the item is a submenu with **Standard** (sends `/model <id>`) and **1M context** (sends `/model <id>[1m]`). Then an **Older models** submenu, then the aliases **Default** and **Opus plan** (`/model default`, `/model opusplan`). The list is `SessionChoices` in the core: Opus 5.5, Opus 5, Sonnet 5.5, Sonnet 5, Fable 5.1, Fable 5, Mythos 5.1, Mythos 5, Haiku 4.5; older: Opus 4.8, 4.7, 4.6, 4.5, 4.1 and Sonnet 4.6, 4.5, 4.
+- **Model: <model>** (or `unknown`). The current models, each as a menu item. For models with a 1M-context build, the item is a submenu with **Standard** (sends `/model <id>`) and **1M context** (sends `/model <id>[1m]`). Then an **Older models** submenu, then the aliases **Default** and **Opus plan** (`/model default`, `/model opusplan`). The list is `SessionChoices` in the core: Opus 5.6, Opus 5.5, Opus 5, Sonnet 5.6, Sonnet 5.5, Sonnet 5, Fable 5.2, Fable 5.1, Fable 5, Mythos 5.1, Mythos 5, Haiku 5.5, Haiku 4.5; older: Opus 4.8, 4.7, 4.6, 4.5, 4.1 and Sonnet 4.6, 4.5, 4.
 - **Effort: <level>** (or `unknown until the next reply`). Levels `low`, `medium`, `high`, `xhigh`, `max`, `auto`; picking one sends `/effort <level>`.
 - **Permission mode: <mode>** (or `not reported`). Choices **Default**, **Accept edits**, **Plan**, **Auto** (ids `default`, `acceptEdits`, `plan`, `auto`). `bypassPermissions` and `dontAsk` are left out on purpose, so a mis-click cannot turn off permission checks. This one does not send a message: it posts `POST /api/sessions/:id/permission_mode` with `{"mode": "<id>"}`.
 

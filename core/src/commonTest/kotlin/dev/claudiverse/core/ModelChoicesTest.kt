@@ -22,6 +22,13 @@ class ModelChoicesTest {
         assertTrue(model("claude-opus-5-5").knownBy(null))
     }
 
+    /** Without the server's list the newest of a family still comes first. */
+    @Test
+    fun theNewestOfAFamilyComesFirst() {
+        val first = SessionChoices.models.groupBy { it.id.split('-')[1] }.mapValues { it.value.first().id }
+        assertEquals(mapOf("opus" to "claude-opus-5-6", "sonnet" to "claude-sonnet-5-6", "fable" to "claude-fable-5-2", "mythos" to "claude-mythos-5-1", "haiku" to "claude-haiku-5-5"), first)
+    }
+
     /** [1m] only where it opts a 200K model into 1M: a native 1M model's bare id is already 1M. */
     @Test
     fun onlyTwoHundredKModelsOfferTheOneMVariant() {

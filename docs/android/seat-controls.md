@@ -79,7 +79,7 @@ The gear icon ("Session settings") in the header opens a bottom sheet "Session s
 | Claudiverse tools | Basic, Full, Default | `POST /api/sessions/<id>/access`. |
 | May page the operator | On, Off, Default; with "For": 1 h, 4 h, 1 day, Until changed | `POST /api/sessions/<id>/notify`. |
 
-The model list offered is in `SessionChoices` (Opus 5.5, Opus 5, Sonnet 5.5, Sonnet 5, Fable 5.1, Fable 5, Mythos 5.1, Mythos 5, Haiku 4.5; older: Opus 4.8, 4.7, 4.6, 4.5, 4.1, Sonnet 4.6, 4.5, 4). The sheet notes that a seat reports no 1M suffix, so the window it has is not shown.
+The model list offered is in `SessionChoices` (Opus 5.6, Opus 5.5, Opus 5, Sonnet 5.6, Sonnet 5.5, Sonnet 5, Fable 5.2, Fable 5.1, Fable 5, Mythos 5.1, Mythos 5, Haiku 5.5, Haiku 4.5; older: Opus 4.8, 4.7, 4.6, 4.5, 4.1, Sonnet 4.6, 4.5, 4). The sheet notes that a seat reports no 1M suffix, so the window it has is not shown.
 
 ### Permission mode
 

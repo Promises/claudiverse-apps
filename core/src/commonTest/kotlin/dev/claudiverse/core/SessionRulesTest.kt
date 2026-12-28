@@ -48,4 +48,13 @@ class SessionRulesTest {
         assertFalse(SessionChoices.isRunning(opus5, "claude-opus-5-5"))
         assertFalse(SessionChoices.isRunning(opus5, null))
     }
+
+    /** "claude-fable-5-2" is another model, not Fable 5 with a date: whatever a seat runs, one model is marked. */
+    @Test
+    fun oneModelAtATimeIsRunning() {
+        val all = SessionChoices.models + SessionChoices.olderModels
+        for (m in all) for (running in listOf(m.id, m.id + "[1m]", m.id + "-20260901")) {
+            assertEquals(listOf(m.id), all.filter { SessionChoices.isRunning(it, running) }.map { it.id }, running)
+        }
+    }
 }

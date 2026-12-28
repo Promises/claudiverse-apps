@@ -158,7 +158,7 @@ Core has the full adopt flow (`Adopt.kt`, `Api.adoptPreview`, `Api.adopt`). It t
 | New profile route id | `-1` (`NEW_PROFILE`) | `AppRoot.kt` |
 | Name constraint (documented) | 1-64 of `A-Z a-z 0-9 . _ -` | `Api.createProfile` |
 | Start rate limit (documented) | one start per 10 s per machine (429) | `Api.startProfile` |
-| Model chips | `SessionChoices.models` (Opus 5.5, Opus 5, Sonnet 5.5, Sonnet 5, Fable 5.1, Fable 5, Mythos 5.1, Mythos 5, Haiku 4.5) | `SessionChoices` |
+| Model chips | `SessionChoices.models` (Opus 5.6, Opus 5.5, Opus 5, Sonnet 5.6, Sonnet 5.5, Sonnet 5, Fable 5.2, Fable 5.1, Fable 5, Mythos 5.1, Mythos 5, Haiku 5.5, Haiku 4.5) | `SessionChoices` |
 | Effort values | `low`, `medium`, `high`, `xhigh`, `max` | `ProfileFields.EFFORTS` |
 | Default values | see the field table above | `ProfileFields` |
 
