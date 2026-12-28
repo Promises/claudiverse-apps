@@ -45,9 +45,15 @@ class ModelChoicesTest {
 
     @Test
     fun aSpawnSendsExactIdsTheMachinesClaudeCodeKnows() {
-        assertEquals(SessionChoices.models.map { it.id }, ModelCatalog.BUILT_IN.spawnModels("2.1.296").map { it.id })
-        assertEquals(SessionChoices.models.map { it.id } - "claude-haiku-5-5", ModelCatalog.BUILT_IN.spawnModels("2.1.291").map { it.id })
-        assertFalse(ModelCatalog.BUILT_IN.spawnModels(null).any { it.id == "claude-haiku-5-5" })
+        val all = SessionChoices.models.map { it.id }
+        fun missing(version: String?) = all - ModelCatalog.BUILT_IN.spawnModels(version).map { it.id }.toSet()
+        val latest = listOf("claude-opus-5-6", "claude-sonnet-5-6")
+        assertEquals(all, ModelCatalog.BUILT_IN.spawnModels("2.1.354").map { it.id })
+        assertEquals(latest, missing("2.1.352"))
+        assertEquals(latest, missing("2.1.329"))
+        assertEquals(latest + "claude-fable-5-2", missing("2.1.316"))
+        assertEquals(latest + "claude-fable-5-2" + "claude-haiku-5-5", missing("2.1.291"))
+        assertEquals(missing("2.1.291"), missing(null), "a machine that does not say its version")
     }
 
     @Test

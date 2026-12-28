@@ -45,15 +45,17 @@ object SessionChoices {
     // and 2.1.296, which agree): every Claude 5 model, Opus 4.7 and Opus 4.8
     // are native 1M, so their bare id is the 1M window. [1m] opts in only on a
     // 200K model with the 1M beta, never on Opus 4.5/4.1 or Haiku 4.5.
-    // Haiku 5.5 is new in 2.1.293.
+    // Haiku 5.5 is new in 2.1.293. Fable 5.2 is in 2.1.329 but not in 2.1.316,
+    // Opus 5.6 and Sonnet 5.6 are in 2.1.354 but not in 2.1.352 (the versions
+    // between were not at hand).
     val models = listOf(
-        ModelChoice("Opus 5.6", "claude-opus-5-6", oneM = false),
+        ModelChoice("Opus 5.6", "claude-opus-5-6", oneM = false, since = "2.1.354"),
         ModelChoice("Opus 5.5", "claude-opus-5-5", oneM = false),
         ModelChoice("Opus 5", "claude-opus-5", oneM = false),
-        ModelChoice("Sonnet 5.6", "claude-sonnet-5-6", oneM = false),
+        ModelChoice("Sonnet 5.6", "claude-sonnet-5-6", oneM = false, since = "2.1.354"),
         ModelChoice("Sonnet 5.5", "claude-sonnet-5-5", oneM = false),
         ModelChoice("Sonnet 5", "claude-sonnet-5", oneM = false),
-        ModelChoice("Fable 5.2", "claude-fable-5-2", oneM = false),
+        ModelChoice("Fable 5.2", "claude-fable-5-2", oneM = false, since = "2.1.329"),
         ModelChoice("Fable 5.1", "claude-fable-5-1", oneM = false),
         ModelChoice("Fable 5", "claude-fable-5", oneM = false),
         ModelChoice("Mythos 5.1", "claude-mythos-5-1", oneM = false),
