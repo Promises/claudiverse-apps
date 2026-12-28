@@ -180,7 +180,7 @@ struct VideoPlayerView: NSViewRepresentable {
     }
 }
 
-final class PlayerWebView: WKWebView {
+class PlayerWebView: WKWebView {
     var close: () -> Void = {}
 
     private var closing: NSObjectProtocol?
