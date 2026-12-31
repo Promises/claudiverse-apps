@@ -29,7 +29,12 @@ class ZaiAccountsTest {
         assertEquals(listOf(8L, 5L), a.keys.map { it.id }, "by priority")
         assertEquals(listOf(2, 4), a.windows.map { it.percent }, "the windows of the credential read last")
         assertEquals(listOf("Vibe session", "API key"), a.keys.map { it.kind })
-        assertEquals(listOf("API ($30)", "Vibe ($300)"), a.windows.map(::zaiAccountWindowLabel))
+        assertEquals(listOf("API", "Vibe"), a.windows.map(::zaiAccountWindowLabel), "no amount from an older server")
+        assertEquals(
+            listOf("API ($75)", "Vibe ($1,500)", "Vibe ($300)", "Vibe week"),
+            listOf(w("month", 1).copy(budgetUsd = 74.99), w("vibe", 1).copy(budgetUsd = 1499.8), w("vibe", 1).copy(budgetUsd = 299.8), w("week", 1))
+                .map(::zaiAccountWindowLabel),
+        )
         assertEquals("Mistral (Vibe Pro)", session.providerName)
     }
 

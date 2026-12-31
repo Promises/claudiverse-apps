@@ -67,7 +67,7 @@ fun ZaiCard(k: ZaiKey, actions: ZaiActions, onChanged: (String?) -> Unit) {
 
 /**
  * One Mistral account: its credentials (an API key, a Vibe session) read the
- * same allowances, so they are shown once, "API ($30)" and "Vibe ($300)",
+ * same allowances, so they are shown once, "API" and "Vibe" with their size,
  * then each credential as a row with its kind, status and priority, and its
  * own Check now and Remove.
  */

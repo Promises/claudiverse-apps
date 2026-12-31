@@ -3,6 +3,7 @@ package dev.claudiverse.core
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.JsonObject
+import kotlin.math.roundToLong
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
@@ -103,11 +104,23 @@ fun zaiEntries(keys: List<ZaiKey>): List<ZaiEntry> {
     }
 }
 
-/** A Mistral account's window: "API ($30)" (month) or "Vibe ($300)" (vibe); any other as [zaiWindowLabel]. */
+/**
+ * A Mistral account's window, with the size of the allowance where the server
+ * gives it (it depends on the plan): "API ($75)" (month), "Vibe ($1,500)"
+ * (vibe), "Vibe week"; any other as [zaiWindowLabel].
+ */
 fun zaiAccountWindowLabel(w: ZaiWindow): String = when (w.window) {
-    "month" -> "API ($30)"
-    "vibe" -> "Vibe ($300)"
+    "month" -> "API" + budgetSuffix(w)
+    "vibe" -> "Vibe" + budgetSuffix(w)
+    "week" -> "Vibe week"
     else -> zaiWindowLabel(w)
+}
+
+/** " ($1,500)": the allowance in whole dollars, or nothing when it is not known. */
+private fun budgetSuffix(w: ZaiWindow): String {
+    val dollars = w.budgetUsd?.roundToLong() ?: return ""
+    val grouped = dollars.toString().reversed().chunked(3).joinToString(",").reversed()
+    return " ($$grouped)"
 }
 
 /** One quota window of a key: credits used of the limit, and when it resets (null on an unused window). */
@@ -118,6 +131,8 @@ data class ZaiWindow(
     val remaining: Long?,
     val percent: Int?,
     val resetsAt: String?,
+    /** A Mistral allowance's size in dollars; null on every other window, and from an older server. */
+    val budgetUsd: Double? = null,
 ) {
     /** Used up: the quota is gone until it resets. */
     val spent: Boolean get() = (percent ?: 0) >= 100 || (remaining == 0L && (limit ?: 0) > 0)
@@ -130,6 +145,7 @@ data class ZaiWindow(
             remaining = o.long("remaining"),
             percent = o.int("percent"),
             resetsAt = o.str("resets_at"),
+            budgetUsd = o.double("budget_usd"),
         )
     }
 }
